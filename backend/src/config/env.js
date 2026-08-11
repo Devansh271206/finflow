@@ -8,7 +8,7 @@
  * fails fast; this file only adds what was previously scattered.
  */
 
-require("dotenv").config();
+require("dotenv").config({ path: require("path").resolve(__dirname, "../../.env") });
 
 function parsePositiveInteger(value, fallback) {
   const parsed = Number.parseInt(value, 10);
