@@ -21,7 +21,7 @@ export const ResetPassword = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const newErrors = {};
-    if (password.length < 6) newErrors.password = 'Password must be at least 6 characters';
+    if (password.length < 8) newErrors.password = 'Password must be at least 8 characters';
     if (confirm !== password) newErrors.confirm = 'Passwords do not match';
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -95,7 +95,7 @@ export const ResetPassword = () => {
                 label="New Password"
                 type="password"
                 icon={Lock}
-                placeholder="At least 6 characters"
+                placeholder="At least 8 characters"
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);

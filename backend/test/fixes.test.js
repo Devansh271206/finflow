@@ -108,3 +108,40 @@ test("protect() verifies ES256 tokens locally with the project's JWKS", async ()
     global.fetch = realFetch;
   }
 });
+
+test("forgot-password answers identically whether or not the account exists or email fails", async () => {
+  const passwordResetService = require(src("services/passwordResetService"));
+  const bus = require(src("services/eventBusService"));
+  const { forgotPassword } = require(src("controllers/authController"));
+  const original = passwordResetService.requestPasswordReset;
+
+  const call = () =>
+    new Promise((resolve) => {
+      const res = {
+        statusCode: 0,
+        status(code) { this.statusCode = code; return this; },
+        json(body) { resolve({ status: this.statusCode, body }); return this; },
+      };
+      forgotPassword({ body: { email: "someone@example.test" } }, res, (err) => resolve({ err }));
+    });
+
+  const realError = console.error;
+  console.error = () => {};
+  try {
+    passwordResetService.requestPasswordReset = async () => ({ sent: true });
+    const known = await call();
+    passwordResetService.requestPasswordReset = async () => ({ sent: false });
+    const unknown = await call();
+    passwordResetService.requestPasswordReset = async () => { throw new Error("Email provider is not configured"); };
+    const failing = await call();
+    await bus.drain();
+
+    assert.equal(known.status, 200);
+    assert.deepEqual(unknown, known);
+    assert.deepEqual(failing, known);
+    assert.equal(known.body.data?.emailSent, undefined);
+  } finally {
+    passwordResetService.requestPasswordReset = original;
+    console.error = realError;
+  }
+});
