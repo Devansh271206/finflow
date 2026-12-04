@@ -107,6 +107,14 @@ const allowedOrigins = env.CORS_ORIGIN
   .split(",")
   .map((origin) => origin.trim());
 
+if ((env.isProduction || env.isVercel) && allowedOrigins.includes("*")) {
+  // eslint-disable-next-line no-console
+  console.warn(
+    "[WARN] CORS_ORIGIN is '*' (or unset): any website can call this API from a browser. " +
+      "Set CORS_ORIGIN to the frontend URL, e.g. https://your-app.vercel.app"
+  );
+}
+
 app.use(
   cors({
     origin: (origin, callback) => {
