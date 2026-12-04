@@ -1,6 +1,6 @@
 const express = require("express");
 const { protect } = require("../middleware/authMiddleware");
-const { resolveWorkspace } = require("../middleware/resolveWorkspace");
+const { resolveWorkspace, requireWorkspace } = require("../middleware/resolveWorkspace");
 const { authorize } = require("../middleware/authorize");
 const { PERMISSIONS } = require("../utils/permissionRegistry");
 const {
@@ -15,7 +15,8 @@ const {
 const router = express.Router();
 
 router.use(protect);
-router.use(resolveWorkspace); // Phase 1: optional X-Workspace-Id resolution, non-breaking (see resolveWorkspace.js)
+router.use(resolveWorkspace); // Phase 1: optional X-Workspace-Id resolution (see resolveWorkspace.js)
+router.use(requireWorkspace); // analytics is workspace-scoped: 400 instead of a 500 without one
 
 // Sprint 1: previously had no permission check at all. Wired to the
 // existing (until now unused) ANALYTICS_VIEW permission key. Landed in

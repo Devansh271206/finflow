@@ -26,6 +26,7 @@
  * in the migration comment.
  */
 
+const { isAdminRole, isFinanceRole, isDeptLeadRole } = require("../utils/dashboardRoleMap");
 const approvalRepository = require("../repositories/approvalRepository");
 const transactionRepository = require("../repositories/transactionRepository");
 const membershipRepository = require("../repositories/membershipRepository");
@@ -46,9 +47,9 @@ async function resolveExpenseApproverUserIds(workspaceId, departmentId) {
   return (members || [])
     .filter((m) => {
       if (m.status !== "active") return false;
-      const roleKey = String(m.roles?.key || "").toUpperCase();
-      if (roleKey === "ADMIN" || roleKey === "FINANCE") return true;
-      if (roleKey === "DEPARTMENT_LEAD" && m.department_id === departmentId) return true;
+      const roleKey = m.roles?.key;
+      if (isAdminRole(roleKey) || isFinanceRole(roleKey)) return true;
+      if (isDeptLeadRole(roleKey) && m.department_id === departmentId) return true;
       return false;
     })
     .map((m) => m.user_id)
@@ -66,9 +67,9 @@ function assertActorCanActOnStep(transaction, membership, step) {
     throw new ApiError(403, "No membership resolved for this workspace");
   }
 
-  const isAdmin = membership.roleKey === "ADMIN";
-  const isFinance = membership.roleKey === "FINANCE";
-  const isDeptLead = membership.roleKey === "DEPARTMENT_LEAD";
+  const isAdmin = isAdminRole(membership.roleKey);
+  const isFinance = isFinanceRole(membership.roleKey);
+  const isDeptLead = isDeptLeadRole(membership.roleKey);
 
   if (step === "dept_lead") {
     if (isAdmin) return; // Admin can act at any step, per PRD RBAC "Approvals | Approve: Admin ✅"
@@ -144,6 +145,7 @@ async function submit(transactionId, workspaceId) {
     workspaceId
   );
 
+  eventBusService.track(
   resolveExpenseApproverUserIds(workspaceId, transaction.department_id)
     .then((recipientUserIds) => {
       eventBusService.publish(EVENT_TYPES.EXPENSE_SUBMITTED, {
@@ -159,7 +161,7 @@ async function submit(transactionId, workspaceId) {
         metadata: { amount: transaction.amount, departmentId: transaction.department_id },
       });
     })
-    .catch((err) => console.error("[approvalService] Failed to resolve expense approvers for event:", err.message));
+    .catch((err) => console.error("[approvalService] Failed to resolve expense approvers for event:", err.message)));
 
   return updated;
 }
@@ -168,6 +170,12 @@ async function approve(transactionId, workspaceId, membership, decidedBy, notes)
   const transaction = await assertTransactionInWorkspace(transactionId, workspaceId);
   const step = resolveStepForCurrentStatus(transaction);
   assertActorCanActOnStep(transaction, membership, step);
+
+  // Segregation of duties: nobody approves their own expense, at either
+  // step, whatever their role (Admins included).
+  if (decidedBy && transaction.user_id && decidedBy === transaction.user_id) {
+    throw new ApiError(403, "You cannot approve your own expense. Another approver must review it.");
+  }
 
   await approvalRepository.create({
     transaction_id: transactionId,
@@ -262,8 +270,8 @@ async function reject(transactionId, workspaceId, membership, decidedBy, notes) 
 async function reimburse(transactionId, workspaceId, membership) {
   const transaction = await assertTransactionInWorkspace(transactionId, workspaceId);
 
-  const isAdmin = membership && membership.roleKey === "ADMIN";
-  const isFinance = membership && membership.roleKey === "FINANCE";
+  const isAdmin = Boolean(membership) && isAdminRole(membership.roleKey);
+  const isFinance = Boolean(membership) && isFinanceRole(membership.roleKey);
   if (!isAdmin && !isFinance) {
     throw new ApiError(403, "Only Finance (or an Admin) can mark a transaction as reimbursed");
   }

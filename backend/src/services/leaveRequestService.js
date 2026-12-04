@@ -35,7 +35,7 @@ const { EVENT_TYPES } = require("../events/eventTypes");
 // FULL_APPROVER_ROLE_KEYS set plus DEPARTMENT_LEAD (who also has a
 // first-approval-stage role in this state machine, per this file's
 // own header comment on the pending -> dept_approved -> approved flow).
-const LEAVE_APPROVER_ROLE_KEYS = new Set(["ADMIN", "OWNER", "FOUNDER", "HR", "DEPARTMENT_LEAD"]);
+const LEAVE_APPROVER_ROLE_KEYS = new Set(["ADMIN", "OWNER", "FOUNDER", "HR", "DEPARTMENT_LEAD", "DEPT_LEAD"]);
 
 async function resolveLeaveApproverUserIds(workspaceId) {
   const members = await membershipRepository.listByWorkspace(workspaceId);

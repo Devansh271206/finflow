@@ -31,8 +31,12 @@ function authorize(permissionKey, options = {}) {
     // workspace yet) — Phase 1 lets this through so existing behavior
     // is unaffected; the controller's own user_id filtering remains the
     // operative access control for those callers.
+    // Fail closed: a user with no active membership in a workspace has
+    // no permissions. Log-only routes ({ enforce: false }) keep passing
+    // through so their controllers can return their own 400.
     if (!req.membership) {
-      return next();
+      if (!enforce) return next();
+      throw new ApiError(403, "You are not a member of an active workspace.");
     }
 
     const allowed = await permissionService.hasPermission(

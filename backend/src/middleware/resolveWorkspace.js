@@ -22,6 +22,7 @@
  */
 
 const asyncHandler = require("../utils/asyncHandler");
+const ApiError = require("../utils/ApiError");
 const membershipService = require("../services/membershipService");
 
 const resolveWorkspace = asyncHandler(async (req, res, next) => {
@@ -43,4 +44,16 @@ const resolveWorkspace = asyncHandler(async (req, res, next) => {
   next();
 });
 
-module.exports = { resolveWorkspace };
+/**
+ * For routes that only make sense inside a workspace: answers 400
+ * instead of letting the query run with an undefined workspace id
+ * (which surfaced as a 500).
+ */
+function requireWorkspace(req, res, next) {
+  if (!req.workspace?.id) {
+    return next(new ApiError(400, "No active workspace resolved for this request"));
+  }
+  return next();
+}
+
+module.exports = { resolveWorkspace, requireWorkspace };

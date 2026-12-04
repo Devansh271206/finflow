@@ -25,6 +25,7 @@
  * membership -> employee_id mapping to lean on.
  */
 
+const { isAdminRole, isHRRole, isDeptLeadRole } = require("../utils/dashboardRoleMap");
 const asyncHandler = require("../utils/asyncHandler");
 const { sendSuccess } = require("../utils/apiResponse");
 const ApiError = require("../utils/ApiError");
@@ -53,10 +54,8 @@ async function resolveActorEmployeeId(userId, workspaceId) {
 // those role keys rather than literally "ADMIN", and this file previously
 // only recognized an exact "ADMIN" match, silently locking that person out
 // of leave approvals with a 403.
-const FULL_APPROVER_ROLE_KEYS = new Set(["ADMIN", "OWNER", "FOUNDER"]);
-
 function isFullApprover(roleKey) {
-  return FULL_APPROVER_ROLE_KEYS.has(String(roleKey || "").toUpperCase());
+  return isAdminRole(roleKey);
 }
 
 // @desc    List leave requests (Manager Leave Dashboard when filtered by
@@ -164,8 +163,8 @@ const approveLeaveRequest = asyncHandler(async (req, res) => {
   }
 
   const isAdmin = isFullApprover(req.membership.roleKey);
-  const isHR = String(req.membership.roleKey || "").toUpperCase() === "HR";
-  const isDeptLead = String(req.membership.roleKey || "").toUpperCase() === "DEPARTMENT_LEAD";
+  const isHR = isHRRole(req.membership.roleKey);
+  const isDeptLead = isDeptLeadRole(req.membership.roleKey);
 
   if (isDeptLead) {
     const request = await leaveRequestService.getLeaveRequest(req.params.id, req.workspace.id);
@@ -209,8 +208,8 @@ const rejectLeaveRequest = asyncHandler(async (req, res) => {
   }
 
   const isAdmin = isFullApprover(req.membership.roleKey);
-  const isHR = String(req.membership.roleKey || "").toUpperCase() === "HR";
-  const isDeptLead = String(req.membership.roleKey || "").toUpperCase() === "DEPARTMENT_LEAD";
+  const isHR = isHRRole(req.membership.roleKey);
+  const isDeptLead = isDeptLeadRole(req.membership.roleKey);
 
   if (isDeptLead) {
     const request = await leaveRequestService.getLeaveRequest(req.params.id, req.workspace.id);
