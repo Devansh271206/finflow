@@ -20,23 +20,28 @@
 
 const { supabaseAdmin } = require("../config/supabase");
 const ApiError = require("../utils/ApiError");
+const { fetchAllRows } = require("../utils/fetchAllRows");
 
 function monthKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
 async function fetchAllTransactions(userId, workspaceId) {
-  const { data, error } = await supabaseAdmin
-    .from("transactions")
-    .select(
-      "id, amount, type, category, category_id, payment_method, transaction_date, merchant, title, notes, receipt_url, created_at"
-    )
-    .eq("user_id", userId)
-    .eq("workspace_id", workspaceId)
-    .order("transaction_date", { ascending: false });
-
-  if (error) throw new ApiError(500, "Failed to fetch transactions for dashboard", error.message);
-  return data || [];
+  try {
+    return await fetchAllRows(() =>
+      supabaseAdmin
+        .from("transactions")
+        .select(
+          "id, amount, type, category, category_id, payment_method, transaction_date, merchant, title, notes, receipt_url, created_at"
+        )
+        .eq("user_id", userId)
+        .eq("workspace_id", workspaceId)
+        .order("transaction_date", { ascending: false })
+        .order("id", { ascending: false })
+    );
+  } catch (error) {
+    throw new ApiError(500, "Failed to fetch transactions for dashboard", error.message);
+  }
 }
 
 async function fetchBudgetsWithSpend(userId, workspaceId, transactions) {

@@ -15,6 +15,10 @@
  *
  * Tokens expire 1 hour after issue. Outstanding tokens are invalidated
  * when a new one is requested, so only the most recent link works.
+ *
+ * The controller runs requestPasswordReset() in the background and
+ * always answers the same way, so responses never reveal whether an
+ * email has an account (no success/error or timing difference).
  */
 
 const ApiError = require("../utils/ApiError");
@@ -22,31 +26,9 @@ const { generateToken, hashToken } = require("../utils/tokens");
 const emailService = require("./emailService");
 const passwordResetRepository = require("../repositories/passwordResetRepository");
 const { supabaseAdmin } = require("../config/supabase");
+const { findAuthUserIdByEmail } = require("../utils/authUsers");
 
 const RESET_TTL_MS = 60 * 60 * 1000; // 1 hour
-
-/** Resolve an auth user id by email: profiles table first, then a
- *  bounded scan of Supabase Auth users as a fallback for accounts that
- *  were never given a profile row. */
-async function findAuthUserIdByEmail(email) {
-  const { data, error } = await supabaseAdmin
-    .from("profiles")
-    .select("id")
-    .eq("email", email)
-    .maybeSingle();
-  if (!error && data?.id) return data.id;
-
-  const { data: users, error: usersError } = await supabaseAdmin.auth.admin.listUsers({
-    page: 1,
-    perPage: 1000,
-  });
-  if (usersError) throw usersError;
-
-  const match = (users?.users || []).find(
-    (u) => String(u.email || "").toLowerCase() === email
-  );
-  return match ? match.id : null;
-}
 
 /**
  * Start the reset flow: create a single-use token and email the link.
@@ -76,7 +58,9 @@ async function requestPasswordReset({ email, frontendUrl }) {
     expires_at: new Date(Date.now() + RESET_TTL_MS).toISOString(),
   });
 
-  const resetUrl = `${frontendUrl}/reset-password?token=${rawToken}&email=${encodeURIComponent(normalisedEmail)}`;
+  // Only the token goes in the link: the email is not needed by the reset
+  // page and would otherwise end up in logs and browser history.
+  const resetUrl = `${frontendUrl}/reset-password?token=${rawToken}`;
 
   const result = await emailService.sendPasswordReset({
     to: normalisedEmail,
@@ -95,25 +79,23 @@ async function resetPassword({ token, newPassword }) {
     throw new ApiError(400, "Invalid or missing reset token.");
   }
 
-  const record = await passwordResetRepository.findByTokenHash(hashToken(token));
+  // Claim the token first (atomically), so a link works exactly once even
+  // if two requests race. Already used, expired and unknown tokens all
+  // get the same message.
+  const record = await passwordResetRepository.claimByTokenHash(hashToken(token));
   if (!record) {
-    throw new ApiError(400, "This reset link is invalid or has already been used.");
-  }
-  if (record.used_at) {
-    throw new ApiError(400, "This reset link has already been used.");
-  }
-  if (new Date(record.expires_at).getTime() < Date.now()) {
-    throw new ApiError(400, "This reset link has expired. Please request a new one.");
+    throw new ApiError(400, "This reset link is invalid, expired or already used. Please request a new one.");
   }
 
   const { error } = await supabaseAdmin.auth.admin.updateUserById(record.user_id, {
     password: newPassword,
   });
   if (error) {
+    // e.g. the password fails the project's password policy: give the
+    // link back so the user can try another password.
+    await passwordResetRepository.releaseClaim(record.id);
     throw new ApiError(error.status || 400, error.message);
   }
-
-  await passwordResetRepository.markUsed(record.id);
 
   return { userId: record.user_id, email: record.email };
 }

@@ -8,7 +8,7 @@
  * fails fast; this file only adds what was previously scattered.
  */
 
-require("dotenv").config();
+require("dotenv").config({ path: require("path").resolve(__dirname, "../../.env") });
 
 function parsePositiveInteger(value, fallback) {
   const parsed = Number.parseInt(value, 10);
@@ -65,6 +65,14 @@ const env = Object.freeze({
   SMTP_SECURE: process.env.SMTP_SECURE === "true",
 
   isProduction: process.env.NODE_ENV === "production",
+
+  // Stack traces are only sent in API error responses during local
+  // development. Any Vercel deployment (preview or production) hides
+  // them even when NODE_ENV was left unset there.
+  exposeErrorStacks: process.env.NODE_ENV !== "production" && !process.env.VERCEL,
+
+  // True on any Vercel deployment.
+  isVercel: Boolean(process.env.VERCEL),
 });
 
 module.exports = env;

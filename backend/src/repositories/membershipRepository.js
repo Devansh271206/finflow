@@ -11,6 +11,7 @@
  */
 
 const { supabaseAdmin } = require("../config/supabase");
+const { findAuthUserIdByEmail } = require("../utils/authUsers");
 
 const MEMBER_DETAIL_COLUMNS = `
   id, workspace_id, user_id, department_id, role_id, status, joined_at,
@@ -235,32 +236,20 @@ async function update(id, payload) {
  * We use the service-role Admin API to find the auth user by email,
  * then return their profile row by the resolved user_id.
  *
- * `admin.listUsers` paginates (max 1000 per page), so this walks every
- * page rather than only inspecting the first page — a naive single-page
- * lookup silently misses users once the project has more than 1000 auth
- * users.
+ * The auth user is resolved with utils/authUsers.findAuthUserIdByEmail
+ * (a single database lookup), then fetched by id.
  *
  * Returns null when no auth user with that email exists.
  */
 async function findProfileByEmail(email) {
-  const normalised = email.trim().toLowerCase();
-  let authUser = null;
+  // One indexed lookup (migration 025) instead of paging every auth user;
+  // utils/authUsers.js falls back to the paged scan if 025 isn't applied.
+  const userId = await findAuthUserIdByEmail(email);
+  if (!userId) return null;
 
-  const PER_PAGE = 1000;
-  let page = 1;
-  while (!authUser && page <= 100) {
-    const { data: listData, error: listError } =
-      await supabaseAdmin.auth.admin.listUsers({ page, perPage: PER_PAGE });
-
-    if (listError) throw listError;
-
-    const users = listData?.users || [];
-    authUser = users.find((u) => (u.email || "").toLowerCase() === normalised) || null;
-
-    if (users.length < PER_PAGE) break; // last page reached
-    page += 1;
-  }
-
+  const { data: authData, error: authError } = await supabaseAdmin.auth.admin.getUserById(userId);
+  if (authError) throw authError;
+  const authUser = authData?.user;
   if (!authUser) return null;
 
   // Step 2 — fetch their profile row by the resolved user_id.

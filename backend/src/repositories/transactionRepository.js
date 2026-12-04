@@ -48,6 +48,7 @@
  */
 
 const { supabaseAdmin } = require("../config/supabase");
+const { fetchAllRows } = require("../utils/fetchAllRows");
 
 const SELECT_COLUMNS =
   "id, user_id, workspace_id, department_id, vendor_id, employee_id, budget_id, title, merchant, amount, type, transaction_type, category, category_id, payment_method, transaction_date, reference_number, invoice_number, approval_status, payment_status, transaction_source, created_by, approved_by, attachment_count, notes, receipt_url, created_at, updated_at";
@@ -262,9 +263,26 @@ async function deleteForUser(id, userId, workspaceId) {
   return data;
 }
 
+/**
+ * Every transaction in a workspace (newest first), paged internally past
+ * the 1000-row API cap. For reports/exports, which need the full set;
+ * listForWorkspace stays capped at 200 rows per page for UI listing.
+ */
+async function listAllForWorkspace(workspaceId) {
+  return fetchAllRows(() =>
+    supabaseAdmin
+      .from("transactions")
+      .select(SELECT_COLUMNS)
+      .eq("workspace_id", workspaceId)
+      .order("transaction_date", { ascending: false })
+      .order("id", { ascending: false })
+  );
+}
+
 module.exports = {
   listForUser,
   listForWorkspace,
+  listAllForWorkspace,
   findByIdForUser,
   findByIdInWorkspaceForApproval,
   create,

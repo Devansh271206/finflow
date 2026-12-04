@@ -46,7 +46,7 @@ router.post(
   "/reset-password",
   [
     body("token").isLength({ min: 32 }).withMessage("Invalid reset token"),
-    body("password").isLength({ min: 6 }).withMessage("Password must be at least 6 characters"),
+    body("password").isLength({ min: 8 }).withMessage("Password must be at least 8 characters"),
   ],
   validateRequest,
   resetPassword

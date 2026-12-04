@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, Navigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { Mail, Lock, TrendingUp } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -8,12 +8,27 @@ import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 
 export const Login = () => {
-  const { login } = useApp();
+  const { login, user, authReady } = useApp();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+
+  // Already signed in (e.g. the tab was left on /login): go to the app
+  // instead of showing the form over a live session. Not while a sign-in
+  // is in progress (handleSubmit navigates itself), and not when an
+  // invitation is waiting to be accepted after sign-in.
+  const hasPendingInvite = (() => {
+    try {
+      return Boolean(sessionStorage.getItem('finflow_pending_invite'));
+    } catch {
+      return false;
+    }
+  })();
+  if (authReady && user?.isAuthenticated && !loading && !hasPendingInvite) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();

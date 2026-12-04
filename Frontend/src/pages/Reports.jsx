@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Download, FileText, TrendingUp, Sparkles, Award } from 'lucide-react';
-import Card from '../components/ui/Card';
+import { Download, TrendingUp, Sparkles, Award } from 'lucide-react';
 import Button from '../components/ui/Button';
 import { getAnalyticsData } from '../services/analyticsService';
 import { getTransactions } from '../services/transactionService';
