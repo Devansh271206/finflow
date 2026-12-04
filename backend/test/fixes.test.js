@@ -70,3 +70,41 @@ test("authorize() fails closed when the user has no membership", async () => {
   const logOnly = await run(authorize("analytics.view", { enforce: false }), { user: { id: "u1" } });
   assert.equal(logOnly, null);
 });
+
+test("protect() verifies ES256 tokens locally with the project's JWKS", async () => {
+  const crypto = require("node:crypto");
+  const jwt = require("jsonwebtoken");
+  const { privateKey, publicKey } = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const kid = "test-kid";
+  const jwk = { ...publicKey.export({ format: "jwk" }), kid, alg: "ES256" };
+
+  const realFetch = global.fetch;
+  let jwksCalls = 0;
+  global.fetch = async (url) => {
+    assert.match(String(url), /\/auth\/v1\/\.well-known\/jwks\.json$/);
+    jwksCalls += 1;
+    return { ok: true, json: async () => ({ keys: [jwk] }) };
+  };
+
+  try {
+    const { protect } = require(src("middleware/authMiddleware"));
+    const run = (token) =>
+      new Promise((resolve) => {
+        const req = { headers: { authorization: `Bearer ${token}` } };
+        protect(req, {}, (err) => resolve({ err, req }));
+      });
+
+    const good = jwt.sign({ sub: "user-123", email: "a@b.test" }, privateKey, { algorithm: "ES256", keyid: kid, expiresIn: 60 });
+    const ok = await run(good);
+    assert.equal(ok.err, undefined);
+    assert.equal(ok.req.user.id, "user-123");
+
+    await run(good); // second call uses the cached key
+    assert.equal(jwksCalls, 1);
+
+    const bad = await run("not.a.jwt");
+    assert.equal(bad.err?.statusCode, 401);
+  } finally {
+    global.fetch = realFetch;
+  }
+});
