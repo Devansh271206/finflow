@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import {
-  Settings as SettingsIcon,
   Bell,
   Globe,
   Database,
   Trash2,
-  Lock,
   Download,
   Loader2
 } from 'lucide-react';

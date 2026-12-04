@@ -16,14 +16,6 @@ function parseDate(str) {
   return isNaN(d.getTime()) ? null : d;
 }
 
-function isSameOrBefore(a, b) {
-  return a <= b;
-}
-
-function isSameOrAfter(a, b) {
-  return a >= b;
-}
-
 const STATUS_DOT_COLORS = {
   pending: 'bg-amber-400',
   dept_approved: 'bg-blue-400',

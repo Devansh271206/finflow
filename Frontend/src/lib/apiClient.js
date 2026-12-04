@@ -69,7 +69,7 @@ async function requestJson(path, { method = "GET", body, params, headers = {}, i
 
     try {
       payload = text ? JSON.parse(text) : null;
-    } catch (error) {
+    } catch {
       payload = null;
     }
 
