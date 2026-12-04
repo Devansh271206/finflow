@@ -15,6 +15,7 @@ const rateLimit = require("express-rate-limit");
 
 const env = require("./config/env");
 const { notFound, errorHandler } = require("./middleware/errorHandler");
+const { SupabaseRateLimitStore } = require("./utils/supabaseRateLimitStore");
 
 // Sprint 14: wire notificationService + activityService to
 // eventBusService before any router (and therefore any request) can
@@ -74,9 +75,16 @@ const onboardingRoutes = require("./routes/onboardingRoutes");
 
 const app = express();
 
+// Auth endpoints (password reset, sign-up helpers) need a limit that
+// holds across serverless instances, so on Vercel/production their
+// counters live in Supabase (migrations/023_rate_limits.sql). Locally
+// the default in-memory store is enough.
+const useSharedRateLimits = env.isVercel || env.isProduction;
+
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 50,
+  ...(useSharedRateLimits && { store: new SupabaseRateLimitStore({ prefix: "auth" }) }),
   standardHeaders: true,
   legacyHeaders: false,
   message: {

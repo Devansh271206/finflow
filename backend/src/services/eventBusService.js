@@ -44,6 +44,28 @@ class EventBusService extends EventEmitter {
     // generously rather than tuned to an exact count that would need
     // revisiting every time a subscriber is added.
     this.setMaxListeners(50);
+    // Background work still running (publishes, and promise chains that
+    // will publish). On Vercel the function can be frozen as soon as the
+    // response is sent, so api/index.js hands drain() to waitUntil().
+    this.pending = new Set();
+  }
+
+  /**
+   * Register fire-and-forget work so it is not lost on serverless.
+   * Returns the same promise.
+   */
+  track(promise) {
+    const p = Promise.resolve(promise);
+    this.pending.add(p);
+    p.finally(() => this.pending.delete(p)).catch(() => {});
+    return p;
+  }
+
+  /** Resolves once all tracked work (including work it starts) settles. */
+  async drain() {
+    while (this.pending.size > 0) {
+      await Promise.allSettled([...this.pending]);
+    }
   }
 
   /**
@@ -73,7 +95,11 @@ class EventBusService extends EventEmitter {
    * unnecessary and adds latency to the original request for no
    * benefit.
    */
-  async publish(eventType, payload = {}) {
+  publish(eventType, payload = {}) {
+    return this.track(this._publish(eventType, payload));
+  }
+
+  async _publish(eventType, payload = {}) {
     const handlers = this.listeners(eventType);
     if (handlers.length === 0) return;
 
