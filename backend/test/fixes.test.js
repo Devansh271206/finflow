@@ -145,3 +145,96 @@ test("forgot-password answers identically whether or not the account exists or e
     console.error = realError;
   }
 });
+
+// Runs an asyncHandler-wrapped controller and resolves with the JSON body
+// or the error passed to next().
+function runController(handler, req) {
+  return new Promise((resolve) => {
+    const res = {
+      statusCode: 200,
+      status(code) { this.statusCode = code; return this; },
+      json(body) { resolve({ status: this.statusCode, body }); return this; },
+    };
+    handler(req, res, (err) => resolve({ err }));
+  });
+}
+
+test("leave requests: employees only see their own, leads their department, admins all", async () => {
+  const leaveRequestService = require(src("services/leaveRequestService"));
+  const employeeRepository = require(src("repositories/employeeRepository"));
+  const { getLeaveRequests, getLeaveRequestById, cancelLeaveRequest, createLeaveRequest } =
+    require(src("controllers/leaveRequestController"));
+
+  const originals = {
+    list: leaveRequestService.listLeaveRequests,
+    get: leaveRequestService.getLeaveRequest,
+    cancel: leaveRequestService.cancelLeaveRequest,
+    byUser: employeeRepository.findByUserIdInWorkspace,
+  };
+  let lastQuery = null;
+  leaveRequestService.listLeaveRequests = async (_ws, q) => { lastQuery = q; return []; };
+  leaveRequestService.getLeaveRequest = async (id) => ({ id, employee_id: "emp-other", employee: { department_id: "dept-sales" } });
+  leaveRequestService.cancelLeaveRequest = async () => ({ status: "cancelled" });
+  employeeRepository.findByUserIdInWorkspace = async (userId) => ({ id: `emp-${userId}` });
+
+  const req = (roleKey, extra = {}) => ({
+    workspace: { id: "ws" },
+    user: { id: "me" },
+    membership: { roleKey, departmentId: extra.departmentId || null },
+    params: { id: "lr-1" },
+    query: extra.query || {},
+    body: extra.body || {},
+  });
+
+  try {
+    // Employee asking for everything (or someone else's) gets only their own.
+    await runController(getLeaveRequests, req("employee", { query: { employee_id: "emp-other" } }));
+    assert.equal(lastQuery.employee_id, "emp-me");
+
+    // Dept lead is pinned to their department.
+    await runController(getLeaveRequests, req("dept_lead", { departmentId: "dept-eng", query: { department_id: "dept-sales" } }));
+    assert.equal(lastQuery.department_id, "dept-eng");
+
+    // Admin and Finance Ops are not narrowed.
+    await runController(getLeaveRequests, req("admin", { query: {} }));
+    assert.equal(lastQuery.employee_id, undefined);
+    await runController(getLeaveRequests, req("finance_ops", { query: {} }));
+    assert.equal(lastQuery.department_id, undefined);
+
+    // Someone else's request: hidden from an employee and from another department's lead.
+    assert.equal((await runController(getLeaveRequestById, req("employee"))).err?.statusCode, 404);
+    assert.equal((await runController(getLeaveRequestById, req("dept_lead", { departmentId: "dept-eng" }))).err?.statusCode, 404);
+    assert.equal((await runController(getLeaveRequestById, req("dept_lead", { departmentId: "dept-sales" }))).status, 200);
+
+    // Employees cannot cancel or file requests for other people.
+    assert.equal((await runController(cancelLeaveRequest, req("employee"))).err?.statusCode, 403);
+    const filed = await runController(createLeaveRequest, req("employee", { body: { employee_id: "emp-other" } }));
+    assert.equal(filed.err?.statusCode, 403);
+  } finally {
+    leaveRequestService.listLeaveRequests = originals.list;
+    leaveRequestService.getLeaveRequest = originals.get;
+    leaveRequestService.cancelLeaveRequest = originals.cancel;
+    employeeRepository.findByUserIdInWorkspace = originals.byUser;
+  }
+});
+
+test("employees list is scoped to the lead's department (lowercase dept_lead key)", async () => {
+  const employeeService = require(src("services/employeeService"));
+  const { getEmployees } = require(src("controllers/employeeController"));
+  const original = employeeService.getEmployeesForWorkspace;
+  let filters = null;
+  employeeService.getEmployeesForWorkspace = async (_ws, f) => { filters = f; return { items: [], total: 0 }; };
+  try {
+    const base = { workspace: { id: "ws" }, user: { id: "me" }, query: { department_id: "dept-sales" } };
+    await runController(getEmployees, { ...base, membership: { roleKey: "dept_lead", departmentId: "dept-eng" } });
+    assert.equal(filters.departmentId, "dept-eng");
+
+    const unassigned = await runController(getEmployees, { ...base, membership: { roleKey: "dept_lead", departmentId: null } });
+    assert.equal(unassigned.err?.statusCode, 403);
+
+    await runController(getEmployees, { ...base, membership: { roleKey: "admin" } });
+    assert.equal(filters.departmentId, "dept-sales");
+  } finally {
+    employeeService.getEmployeesForWorkspace = original;
+  }
+});

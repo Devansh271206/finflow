@@ -68,7 +68,9 @@ export const DashboardLayout = ({ children }) => {
     { name: 'Overview', path: '/dashboard', icon: LayoutDashboard },
     { name: 'My Portal', path: '/portal', icon: IdCard },
     { name: 'Transactions', path: '/transactions', icon: ArrowLeftRight },
-    { name: 'Budgets', path: '/budgets', icon: PieChart },
+    ...(can && can('budgets.read')
+      ? [{ name: 'Budgets', path: '/budgets', icon: PieChart }]
+      : []),
     { name: 'Analytics', path: '/analytics', icon: BarChart3 },
     { name: 'Goals (Legacy)', path: '/goals', icon: Target },
     ...(can && can('departments.read')
