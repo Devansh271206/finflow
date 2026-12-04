@@ -223,7 +223,10 @@ const REPORT_REGISTRY = Object.freeze({
     ],
     summaryCards: [
       { key: "id", label: "Total Transactions", agg: "count", type: "number" },
-      { key: "amount", label: "Total Amount", agg: "sum", type: "currency" },
+      // Income and expenses are summed separately: one "Total Amount"
+      // added the two together, which is not a meaningful figure.
+      { key: "amount", label: "Total Income", agg: "sum", type: "currency", where: { type: "income" } },
+      { key: "amount", label: "Total Expenses", agg: "sum", type: "currency", where: { type: "expense" } },
     ],
     defaultSort: { key: "transaction_date", direction: "desc" },
     chart: { type: "bar", xKey: "category", yKey: "amount" },

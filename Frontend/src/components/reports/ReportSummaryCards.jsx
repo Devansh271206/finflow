@@ -40,7 +40,7 @@ export function ReportSummaryCards({ summary = [], loading = false }) {
     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
       {summary.map((card) => (
         <StatCard
-          key={card.key}
+          key={`${card.key}-${card.label}`}
           title={card.label}
           value={formatSummaryValue(card.value, card.type)}
           icon={card.type === 'currency' ? IndianRupee : Hash}

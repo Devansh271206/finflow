@@ -220,12 +220,16 @@ function applySort(config, rows, sortBy, sortOrder) {
 
 function computeSummary(config, rows) {
   return (config.summaryCards || []).map((card) => {
-    const values = rows
+    // Optional `where`: only rows whose fields equal these values count.
+    const cardRows = card.where
+      ? rows.filter((row) => Object.entries(card.where).every(([k, v]) => resolveValue(row, k) === v))
+      : rows;
+    const values = cardRows
       .map((row) => Number(resolveValue(row, card.key)))
       .filter((v) => !Number.isNaN(v));
 
     let value;
-    if (card.agg === "count") value = rows.length;
+    if (card.agg === "count") value = cardRows.length;
     else if (card.agg === "sum") value = values.reduce((a, b) => a + b, 0);
     else if (card.agg === "avg") value = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
     else value = null;
