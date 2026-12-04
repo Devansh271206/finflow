@@ -214,6 +214,36 @@ async function main() {
   console.log(`\n4. Storage bucket "${BUCKET}": ${bucketRes.ok ? "exists" : `NOT FOUND (HTTP ${bucketRes.status})`}`);
   if (!bucketRes.ok) problems.push(`missing storage bucket ${BUCKET}`);
 
+  // 5. Permissions: every key the code checks exists, and Admin holds all
+  //    role-grantable ones (salary.read_department is a per-member grant).
+  const { PERMISSIONS } = require("../src/utils/permissionRegistry");
+  const PER_MEMBERSHIP_ONLY = new Set(["salary.read_department"]);
+  const permRes = await rest("/rest/v1/permissions?select=id,key", SUPABASE_SERVICE_ROLE_KEY);
+  const roleRes = await rest("/rest/v1/roles?select=id,key", SUPABASE_SERVICE_ROLE_KEY);
+  if (permRes.ok && roleRes.ok) {
+    const perms = await permRes.json();
+    const roles = await roleRes.json();
+    const keyById = new Map(perms.map((p) => [p.id, p.key]));
+    const existing = new Set(perms.map((p) => p.key));
+    const codeKeys = Object.values(PERMISSIONS);
+    const missingKeys = codeKeys.filter((k) => !existing.has(k));
+    console.log(`\n5. Permission keys used in code: ${codeKeys.length}, missing from permissions table: ${missingKeys.length}`);
+    missingKeys.forEach((k) => {
+      console.log(`   MISSING PERMISSION ${k}`);
+      problems.push(`missing permission ${k}`);
+    });
+    const admin = roles.find((r) => r.key === "admin");
+    if (admin) {
+      const rpRes = await rest(`/rest/v1/role_permissions?select=permission_id&role_id=eq.${admin.id}`, SUPABASE_SERVICE_ROLE_KEY);
+      const held = new Set((await rpRes.json()).map((r) => keyById.get(r.permission_id)));
+      const adminMissing = codeKeys.filter((k) => !PER_MEMBERSHIP_ONLY.has(k) && !held.has(k));
+      console.log(`   Admin role lacks: ${adminMissing.length ? adminMissing.join(", ") : "nothing"}`);
+      adminMissing.forEach((k) => problems.push(`admin lacks ${k}`));
+    }
+  } else {
+    console.log("\n5. Permissions: could not read the permissions/roles tables");
+  }
+
   console.log(`\n${problems.length ? `FAILED: ${problems.length} problem(s)` : "OK: schema matches the backend"}`);
   process.exit(problems.length ? 1 : 0);
 }
