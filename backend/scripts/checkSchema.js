@@ -109,6 +109,12 @@ function columnsFromMigrations() {
       for (const col of match[2].matchAll(/add\s+column\s+(?:if\s+not\s+exists\s+)?("?[a-z_][a-z0-9_]*"?)/gi)) {
         add(match[1], col[1], file);
       }
+      // A later migration may drop a column on purpose (e.g. 022 drops
+      // invitations.token in favour of token_hash).
+      for (const col of match[2].matchAll(/drop\s+column\s+(?:if\s+exists\s+)?("?[a-z_][a-z0-9_]*"?)/gi)) {
+        const table = match[1].replace(/^public\./, "").replace(/"/g, "").toLowerCase();
+        expected.get(table)?.delete(col[1].replace(/"/g, "").toLowerCase());
+      }
     }
   }
   return expected;
