@@ -24,9 +24,9 @@
  * Known scale limitation, stated plainly: PRD §46.9 requires report
  * generation over 1,000 rows to run as a Background Job (Section 44)
  * rather than synchronously. This sprint does not add a job queue —
- * transactionRepository.listForWorkspace() is capped at limit:1000 per
- * call below as a pragmatic guard, and workspaces with more than 1,000
- * transactions will see a truncated report rather than a timeout. This
+ * transactionRepository.listAllForWorkspace() now pages past the
+ * 1,000-row API cap, so reports are complete; very large workspaces
+ * will be slower rather than truncated. This
  * is a known gap versus the PRD, not an oversight — flagging it here
  * rather than silently working around it, since the fix (a real job
  * queue) is out of scope for a single sprint on top of an existing
@@ -309,6 +309,7 @@ async function exportReportCsv(reportId, workspaceId, query = {}, membershipId =
   // directly (same shape every other reportService function in this
   // file uses) — a small extra lookup rather than threading a new
   // actorUserId parameter through every call site that invokes this.
+  eventBusService.track(
   Promise.all([
     membershipId ? membershipRepository.findByIdInWorkspace(membershipId, workspaceId) : Promise.resolve(null),
     resolveAdminHRUserIds(workspaceId),
@@ -326,7 +327,7 @@ async function exportReportCsv(reportId, workspaceId, query = {}, membershipId =
         metadata: { reportId: config.id, rowCount: projected.length },
       });
     })
-    .catch((err) => console.error("[reportService] Failed to resolve context for REPORT_GENERATED event:", err.message));
+    .catch((err) => console.error("[reportService] Failed to resolve context for REPORT_GENERATED event:", err.message)));
 
   return { csv, filename: `${config.id}-report-${new Date().toISOString().slice(0, 10)}.csv` };
 }

@@ -16,6 +16,7 @@
 
 const { supabaseAdmin } = require("../config/supabase");
 const ApiError = require("../utils/ApiError");
+const { fetchAllRows } = require("../utils/fetchAllRows");
 
 function monthKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
@@ -32,14 +33,18 @@ function weekKey(date) {
 }
 
 async function fetchTransactions(userId, workspaceId) {
-  const { data, error } = await supabaseAdmin
-    .from("transactions")
-    .select("amount, type, category, category_id, transaction_date, created_at")
-    .eq("user_id", userId)
-    .eq("workspace_id", workspaceId);
-
-  if (error) throw new ApiError(500, "Failed to fetch transactions for analytics", error.message);
-  return data || [];
+  try {
+    return await fetchAllRows(() =>
+      supabaseAdmin
+        .from("transactions")
+        .select("id, amount, type, category, category_id, transaction_date, created_at")
+        .eq("user_id", userId)
+        .eq("workspace_id", workspaceId)
+        .order("id", { ascending: true })
+    );
+  } catch (error) {
+    throw new ApiError(500, "Failed to fetch transactions for analytics", error.message);
+  }
 }
 
 // Expense totals grouped by category (for pie/donut charts).

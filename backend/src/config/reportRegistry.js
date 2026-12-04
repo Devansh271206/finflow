@@ -198,7 +198,7 @@ const REPORT_REGISTRY = Object.freeze({
     label: "Transaction Report",
     module: "transactions",
     permission: PERMISSIONS.TRANSACTIONS_READ_ALL,
-    dataSource: { repo: "transactionRepository", method: "listForWorkspace" },
+    dataSource: { repo: "transactionRepository", method: "listAllForWorkspace" },
     // transactionRepository.SELECT_COLUMNS is flat (no joined relations)
     // — `category` is already a denormalized text column on the row
     // itself (see categoryAudit note in transactionRepository.js), and
@@ -269,7 +269,7 @@ const REPORT_REGISTRY = Object.freeze({
     // column set and summary cards.
     dataSource: {
       repo: "transactionRepository",
-      method: "listForWorkspace",
+      method: "listAllForWorkspace",
       fixedFilters: { transaction_type: "expense" },
     },
     // Same flat-schema caveat as the Transaction Report above — no

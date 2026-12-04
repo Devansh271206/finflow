@@ -21,6 +21,7 @@
  */
 
 const { supabaseAdmin } = require("../config/supabase");
+const { fetchAllRows } = require("../utils/fetchAllRows");
 
 const SELECT_COLUMNS =
   "id, workspace_id, name, contact_name, contact_email, contact_phone, tax_id, is_active, is_subscription, billing_cycle, auto_renew, license_count, license_used, last_used_at, functional_tag, owner_department_id, next_billing_date, status, created_at, updated_at";
@@ -154,17 +155,18 @@ async function findRenewalRisks(workspaceId, withinDays = 30) {
  * Returns [{ vendorId, vendorName, total }].
  */
 async function getSpendByVendor(workspaceId) {
-  const { data, error } = await supabaseAdmin
-    .from("transactions")
-    .select("vendor_id, amount, vendors(name)")
-    .eq("workspace_id", workspaceId)
-    .eq("type", "expense")
-    .not("vendor_id", "is", null);
-
-  if (error) throw error;
+  const data = await fetchAllRows(() =>
+    supabaseAdmin
+      .from("transactions")
+      .select("id, vendor_id, amount, vendors(name)")
+      .eq("workspace_id", workspaceId)
+      .eq("type", "expense")
+      .not("vendor_id", "is", null)
+      .order("id", { ascending: true })
+  );
 
   const totals = new Map();
-  for (const row of data || []) {
+  for (const row of data) {
     const existing = totals.get(row.vendor_id) || {
       vendorId: row.vendor_id,
       vendorName: row.vendors?.name || null,
