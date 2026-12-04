@@ -60,15 +60,24 @@ export const AppProvider = ({ children }) => {
 
     initSession();
 
+    // Supabase fires SIGNED_IN / TOKEN_REFRESHED whenever the tab regains
+    // focus or the token refreshes. Keep the same user object unless the
+    // signed-in user actually changed; a new object on every event made
+    // every effect that depends on `user` (e.g. the workspace list) refetch.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user) {
-        setUser({
-          id: session.user.id,
-          name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || 'User',
-          email: session.user.email,
-          avatar: session.user.user_metadata?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || 'U')}&background=10b981&color=fff`,
-          isAuthenticated: true,
-        });
+        const sessionUser = session.user;
+        setUser((prev) =>
+          prev?.id === sessionUser.id
+            ? prev
+            : {
+                id: sessionUser.id,
+                name: sessionUser.user_metadata?.full_name || sessionUser.email?.split('@')[0] || 'User',
+                email: sessionUser.email,
+                avatar: sessionUser.user_metadata?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(sessionUser.user_metadata?.full_name || sessionUser.email?.split('@')[0] || 'U')}&background=10b981&color=fff`,
+                isAuthenticated: true,
+              }
+        );
       } else {
         setUser(null);
       }

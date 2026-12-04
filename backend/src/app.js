@@ -93,9 +93,11 @@ const authLimiter = rateLimit({
   },
 });
 
+// A page in the app makes roughly 10-20 API calls, and several users can
+// share one office IP, so 300 per 15 minutes throttled normal use.
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 300,
+  max: 1000,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -133,6 +135,10 @@ app.use(
       return callback(new Error(`CORS: Origin ${origin} not allowed`));
     },
     credentials: true,
+    // Every API call sends Authorization/X-Workspace-Id, so browsers send
+    // a preflight OPTIONS first. Let them cache it (Chrome caps at 2h)
+    // instead of paying a second round trip on every request.
+    maxAge: 7200,
   })
 );
 
