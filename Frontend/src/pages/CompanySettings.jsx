@@ -322,6 +322,20 @@ export default function CompanySettings() {
               onChange={(e) => setPolicy((p) => ({ ...p, expense_approval_threshold: e.target.value }))}
               disabled={readOnly}
             />
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                New joinee details are filled in by
+              </label>
+              <Select
+                value={policy.joiner_details || 'joiner'}
+                onChange={(e) => setPolicy((p) => ({ ...p, joiner_details: e.target.value }))}
+                disabled={readOnly}
+              >
+                <SelectItem value="joiner">The new joinee, before they reach the dashboard</SelectItem>
+                <SelectItem value="hr">HR, from the Team page</SelectItem>
+              </Select>
+              <p className="text-xs text-slate-500">The default. HR can change it for each invite or join request.</p>
+            </div>
           </div>
           {!readOnly && (
             <div className="flex justify-end">
@@ -335,6 +349,7 @@ export default function CompanySettings() {
                         office_hours: policy.office_hours,
                         leave_annual_days: Number(policy.leave_annual_days),
                         expense_approval_threshold: Number(policy.expense_approval_threshold),
+                        joiner_details: policy.joiner_details || 'joiner',
                       },
                     },
                     'Work policy saved.'

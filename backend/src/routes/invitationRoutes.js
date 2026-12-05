@@ -22,6 +22,7 @@ router.post(
     body("email").isEmail().normalizeEmail().withMessage("A valid email is required"),
     body("role_id").notEmpty().withMessage("role_id is required"),
     body("department_id").optional({ nullable: true }),
+    body("details_by").optional({ nullable: true }).isIn(["joiner", "hr"]),
   ],
   validateRequest,
   authorize(PERMISSIONS.TEAM_INVITE),

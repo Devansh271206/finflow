@@ -20,7 +20,6 @@ const asyncHandler = require("../utils/asyncHandler");
 const { sendSuccess } = require("../utils/apiResponse");
 const ApiError = require("../utils/ApiError");
 const employeeService = require("../services/employeeService");
-const departmentRepository = require("../repositories/departmentRepository");
 const employeeRepository = require("../repositories/employeeRepository");
 const { isDeptLeadRole } = require("../utils/dashboardRoleMap");
 
@@ -96,41 +95,18 @@ const getSelfEmployee = asyncHandler(async (req, res) => {
   let employee = existing ? await employeeService.getEmployee(existing.id, req.workspace.id) : null;
 
   if (!employee) {
-    // Auto-create an employee record for this user. Use the department
-    // their workspace membership is in; only fall back to the first
-    // active department (or a new "General") when the membership has none.
-    let defaultDept = null;
-    if (req.membership?.departmentId) {
-      defaultDept = await departmentRepository.findByIdInWorkspace(req.membership.departmentId, req.workspace.id);
-    }
-    if (!defaultDept) {
-      const departments = await departmentRepository.listByWorkspace(req.workspace.id);
-      defaultDept = departments.find((d) => d.is_active !== false) || departments[0];
-    }
-    if (!defaultDept) {
-      defaultDept = await departmentRepository.create({ workspace_id: req.workspace.id, name: "General" });
-    }
-
-    const fullName = req.user.user_metadata?.full_name
-      || req.user.email?.split("@")[0]
-      || "User";
-
-    const employeeCode =
-      `EMP-${fullName.substring(0, 4).toUpperCase()}${req.user.id.substring(0, 4).toUpperCase()}`;
-
-    employee = await employeeService.createEmployee(req.workspace.id, {
-      employeeCode,
-      fullName,
-      email: req.user.email,
-      designation: "Member",
-      departmentId: defaultDept.id,
+    // Auto-create an employee record for this user, in their membership's
+    // department (same path as invites and approved join requests).
+    const { ensureEmployeeForMember, nameFromUser } = require("../services/joinService");
+    const created = await ensureEmployeeForMember(req.workspace.id, {
       userId: req.user.id,
-      dateOfJoining: new Date().toISOString().split("T")[0],
-      employmentStatus: "active",
-      employmentType: "full_time",
+      email: req.user.email,
+      fullName: nameFromUser(req.user),
+      departmentId: req.membership?.departmentId || null,
     });
+    employee = await employeeService.getEmployee(created.id, req.workspace.id);
   }
-  
+
   return sendSuccess(res, { message: "Employee record fetched successfully", data: employee });
 });
 

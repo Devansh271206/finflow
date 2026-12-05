@@ -74,6 +74,7 @@ const calendarRoutes = require("./routes/calendarRoutes");
 const companySettingsRoutes = require("./routes/companySettingsRoutes");
 const { requireModule } = require("./middleware/requireModule");
 const onboardingRoutes = require("./routes/onboardingRoutes");
+const joinRoutes = require("./routes/joinRoutes");
 
 const app = express();
 
@@ -230,6 +231,7 @@ app.use("/api/holidays", requireModule("calendar"), holidayRoutes);
 app.use("/api/calendar", requireModule("calendar"), calendarRoutes);
 app.use("/api/onboarding", onboardingRoutes);
 app.use("/api/company", companySettingsRoutes);
+app.use("/api/join", joinRoutes);
 
 // ------------------------------------------------------------------
 // 404 + centralized error handling (must be registered last)

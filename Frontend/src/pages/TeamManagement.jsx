@@ -22,6 +22,8 @@ import {
   removeMember,
 } from '../services/membershipService';
 import { createInvitation } from '../services/invitationService';
+import JoinPanels, { DetailsBySelect } from '../components/team/JoinPanels';
+import { useDefaultDetailsBy } from '../components/team/joinOptions';
 
 const STATUS_VARIANT = {
   active: 'success',
@@ -32,6 +34,9 @@ const STATUS_VARIANT = {
 const TeamManagement = () => {
   const { can } = usePermissionContext() || {};
   const canManage = can ? can('team.manage') : false;
+  const canInvite = can ? can('team.invite') : false;
+  const defaultDetailsBy = useDefaultDetailsBy();
+  const [addDetailsBy, setAddDetailsBy] = useState(defaultDetailsBy);
   const { departments } = useDepartmentContext() || {};
 
   const [members, setMembers] = useState([]);
@@ -169,6 +174,7 @@ const TeamManagement = () => {
     setAddEmail('');
     setAddRoleId('');
     setAddDeptId('');
+    setAddDetailsBy(defaultDetailsBy);
     setInviteMode(false);
     setAddModalOpen(true);
   };
@@ -183,6 +189,7 @@ const TeamManagement = () => {
           email: addEmail.trim(),
           roleId: addRoleId,
           departmentId: addDeptId || null,
+          detailsBy: addDetailsBy,
         })
       : await createMember({
           email: addEmail.trim(),
@@ -238,6 +245,8 @@ const TeamManagement = () => {
           </Button>
         )}
       </div>
+
+      {canInvite && <JoinPanels roles={roles} departments={departments || []} onMembersChanged={refreshMembers} />}
 
       {/* Search + Filters */}
       <Card glass className="p-4">
@@ -486,6 +495,8 @@ const TeamManagement = () => {
               ))}
             </Select>
           </div>
+
+          {inviteMode && <DetailsBySelect value={addDetailsBy} onChange={setAddDetailsBy} />}
 
           <Button type="submit" className="w-full justify-center" loading={addingMember} disabled={addingMember}>
             {inviteMode ? 'Send Invitation' : 'Add to Workspace'}
