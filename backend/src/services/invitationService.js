@@ -77,11 +77,14 @@ async function getInviterName(userId) {
  *
  * @returns {Promise<{invitation: object, emailSent: boolean}>}
  */
-async function createInvitation({ workspaceId, email, roleId, departmentId, invitedBy, frontendUrl }) {
+async function createInvitation({ workspaceId, email, roleId, departmentId, detailsBy, invitedBy, frontendUrl }) {
   const normalisedEmail = String(email || "").trim().toLowerCase();
   if (!normalisedEmail) throw new ApiError(400, "email is required");
 
   const targetRole = await validateInviteTargets({ workspaceId, roleId, departmentId });
+  // Who fills in the new member's details (company default unless HR picked).
+  const { resolveDetailsBy } = require("./joinService");
+  const detailsOwner = await resolveDetailsBy(workspaceId, detailsBy);
 
   // Don't invite someone who is already in the workspace.
   const existingProfile = await membershipRepository.findProfileByEmail(normalisedEmail);
@@ -106,25 +109,37 @@ async function createInvitation({ workspaceId, email, roleId, departmentId, invi
     normalisedEmail
   );
 
+  const write = (withDetails) => {
+    const extra = withDetails ? { details_by: detailsOwner } : {};
+    return existingPending
+      ? invitationRepository.update(existingPending.id, {
+          token_hash: tokenHash,
+          invited_by: invitedBy,
+          role_id: roleId,
+          department_id: departmentId || null,
+          status: "pending",
+          expires_at: expiresAt,
+          ...extra,
+        })
+      : invitationRepository.create({
+          workspace_id: workspaceId,
+          email: normalisedEmail,
+          role_id: roleId,
+          department_id: departmentId || null,
+          invited_by: invitedBy,
+          token_hash: tokenHash,
+          status: "pending",
+          expires_at: expiresAt,
+          ...extra,
+        });
+  };
   let invitation;
-  if (existingPending) {
-    invitation = await invitationRepository.update(existingPending.id, {
-      token_hash: tokenHash,
-      invited_by: invitedBy,
-      status: "pending",
-      expires_at: expiresAt,
-    });
-  } else {
-    invitation = await invitationRepository.create({
-      workspace_id: workspaceId,
-      email: normalisedEmail,
-      role_id: roleId,
-      department_id: departmentId || null,
-      invited_by: invitedBy,
-      token_hash: tokenHash,
-      status: "pending",
-      expires_at: expiresAt,
-    });
+  try {
+    invitation = await write(true);
+  } catch (err) {
+    // Before migration 029 there is no details_by column on invitations.
+    if (!/details_by/.test(err.message || "") && !["PGRST204", "42703"].includes(err.code)) throw err;
+    invitation = await write(false);
   }
 
   // Deliver via our own email service. The link carries the RAW token
@@ -182,7 +197,7 @@ async function getInvitationByToken(token) {
  * invitation's role/department and marks the invitation accepted.
  * Requires the caller to be authenticated as the invited email.
  */
-async function acceptInvitation(token, { userId, userEmail }) {
+async function acceptInvitation(token, { userId, userEmail, fullName }) {
   const invitation = await invitationRepository.findByTokenHash(hashToken(token));
   if (!invitation) {
     throw new ApiError(404, "Invitation not found or already used.");
@@ -211,27 +226,16 @@ async function acceptInvitation(token, { userId, userEmail }) {
     throw new ApiError(400, "You are already a member of this workspace.");
   }
 
-  // The invitee may have self-registered without ever going through the
-  // full /api/auth/register profile upsert, so their profile row may be
-  // missing. Upsert a minimal one so member-list joins and profile
-  // lookups work.
-  await supabaseAdmin.from("profiles").upsert(
-    {
-      id: userId,
-      email: userEmail,
-      full_name: userEmail.split("@")[0],
-      currency: "₹",
-      theme: "dark",
-    },
-    { onConflict: "id" }
-  );
-
-  const created = await membershipRepository.create({
-    workspace_id: invitation.workspace_id,
-    user_id: userId,
-    role_id: invitation.role_id,
-    department_id: invitation.department_id || null,
-    status: "active",
+  // Profile (keeping any existing name), membership with who fills the
+  // details, and the employee record: same path as approved join requests.
+  const { addMember, resolveDetailsBy } = require("./joinService");
+  const detailsBy = await resolveDetailsBy(invitation.workspace_id, invitation.details_by);
+  const created = await addMember({
+    workspaceId: invitation.workspace_id,
+    user: { id: userId, email: userEmail, fullName: fullName || null },
+    roleId: invitation.role_id,
+    departmentId: invitation.department_id || null,
+    detailsBy,
   });
 
   await invitationRepository.update(invitation.id, {
@@ -249,6 +253,7 @@ async function acceptInvitation(token, { userId, userEmail }) {
 }
 
 module.exports = {
+  validateInviteTargets,
   createInvitation,
   getInvitationByToken,
   acceptInvitation,

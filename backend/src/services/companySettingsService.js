@@ -79,11 +79,14 @@ function validateCode(code) {
 
 async function findCompanyByCode(code) {
   // Codes only contain A-Z, 0-9 and "-", so ilike is an exact,
-  // case-insensitive match here.
+  // case-insensitive match here. Anything else (notably the ilike
+  // wildcards % and _) can't be a code: refuse it rather than match.
+  const normalised = normaliseCode(code);
+  if (!/^[A-Z0-9-]{1,40}$/.test(normalised)) return null;
   const { data, error } = await supabaseAdmin
     .from("companies")
-    .select("id, company_code")
-    .ilike("company_code", normaliseCode(code))
+    .select("id, name, company_code, status, deleted_at")
+    .ilike("company_code", normalised)
     .is("deleted_at", null)
     .limit(1);
   if (error) {
@@ -139,6 +142,13 @@ function cleanSettings(input = {}) {
       throw new ApiError(422, "Expense approval threshold must be zero or more");
     }
     out.expense_approval_threshold = amount;
+  }
+  if (input.joiner_details !== undefined) {
+    // Who fills in a new joinee's employee details by default (docs/new-joinee-flow.md).
+    if (!["joiner", "hr"].includes(input.joiner_details)) {
+      throw new ApiError(422, "joiner_details must be 'joiner' or 'hr'");
+    }
+    out.joiner_details = input.joiner_details;
   }
   return out;
 }
@@ -251,4 +261,5 @@ module.exports = {
   updateForWorkspace,
   normaliseCode,
   validateCode,
+  findCompanyByCode,
 };

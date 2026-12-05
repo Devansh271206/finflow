@@ -15,6 +15,8 @@ import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import OnboardingWizard from './pages/onboarding/OnboardingWizard';
 import InviteJoin from './pages/InviteJoin';
+import JoinCompany from './pages/JoinCompany';
+import Welcome from './pages/Welcome';
 import Dashboard from './pages/Dashboard';
 import Transactions from './pages/Transactions';
 import Budgets from './pages/Budgets';
@@ -120,6 +122,10 @@ const AnimatedRoutes = () => {
         <Route path="/onboarding" element={<PageTransition><OnboardingWizard /></PageTransition>} />
         {/* Workspace invitation accept page — public; handles auth internally */}
         <Route path="/invite" element={<PageTransition><InviteJoin /></PageTransition>} />
+        {/* New joinee: join an existing company by code, or create an account for an invite */}
+        <Route path="/join" element={<PageTransition><JoinCompany /></PageTransition>} />
+        {/* Signed in but in no company yet: create one or join one (Welcome checks auth itself) */}
+        <Route path="/welcome" element={<PageTransition><Welcome /></PageTransition>} />
 
         {/* Dashboard layouts */}
         <Route path="/dashboard" element={

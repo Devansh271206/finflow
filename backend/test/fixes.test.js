@@ -361,3 +361,45 @@ test("requireModule can't be skipped by leaving out X-Workspace-Id", async () =>
     svc.findCompanyForWorkspace = original;
   }
 });
+
+test("join: company code lookup never treats % or _ as wildcards", async () => {
+  const svc = require(src("services/companySettingsService"));
+  const { supabaseAdmin } = require(src("config/supabase"));
+  const realFrom = supabaseAdmin.from.bind(supabaseAdmin);
+  supabaseAdmin.from = () => {
+    throw new Error("must not query for an invalid code");
+  };
+  try {
+    for (const bad of ["%", "_", "A%", "AC_E", "", "a b"]) {
+      assert.equal(await svc.findCompanyByCode(bad), null, `code ${JSON.stringify(bad)}`);
+    }
+  } finally {
+    supabaseAdmin.from = realFrom;
+  }
+});
+
+test("join: details rules and who fills them in", async () => {
+  const join = require(src("services/joinService"));
+  const settings = require(src("services/companySettingsService"));
+
+  assert.throws(() => join.cleanDetails({ full_name: "Asha" }), (e) => e.statusCode === 422); // joinee must add phone
+  assert.deepEqual(join.cleanDetails({ phone: " 98 ", full_name: "Asha" }), { full_name: "Asha", phone: "98" });
+  assert.throws(() => join.cleanDetails({ full_name: "  " }, { hr: true }), (e) => e.statusCode === 422);
+  assert.equal(join.cleanDetails({ designation: "Analyst" }, { hr: true }).designation, "Analyst");
+  assert.equal(join.cleanDetails({ phone: "1", designation: "Analyst" }).designation, undefined); // joinee can't set it
+
+  assert.equal(settings.cleanSettings({ joiner_details: "hr" }).joiner_details, "hr");
+  assert.throws(() => settings.cleanSettings({ joiner_details: "boss" }), (e) => e.statusCode === 422);
+
+  const original = settings.findCompanyForWorkspace;
+  try {
+    settings.findCompanyForWorkspace = async () => ({ settings: { joiner_details: "hr" } });
+    assert.equal(await join.resolveDetailsBy("ws", undefined), "hr"); // company default
+    assert.equal(await join.resolveDetailsBy("ws", "joiner"), "joiner"); // HR's pick wins
+    settings.findCompanyForWorkspace = async () => ({ settings: {} });
+    assert.equal(await join.resolveDetailsBy("ws", null), "joiner");
+    await assert.rejects(join.resolveDetailsBy("ws", "anyone"), (e) => e.statusCode === 422);
+  } finally {
+    settings.findCompanyForWorkspace = original;
+  }
+});

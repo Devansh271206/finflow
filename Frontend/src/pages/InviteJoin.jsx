@@ -3,11 +3,11 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { TrendingUp, Check, Mail, LogIn } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
+import { useWorkspaceContext } from '../context/WorkspaceContext';
 import { getInvitation, acceptInvitation } from '../services/invitationService';
+import { clearPendingInvite, savePendingInvite } from '../lib/pendingJoin';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
-
-const INVITE_STORAGE_KEY = 'finflow_pending_invite';
 
 /**
  * InviteJoin — workspace invitation accept page.
@@ -18,14 +18,17 @@ const INVITE_STORAGE_KEY = 'finflow_pending_invite';
  *     which workspace the user was invited to.
  *  2. If the user is already signed in with the invited email, it calls
  *     POST /api/invitations/:token/accept automatically.
- *  3. If not signed in, it stores the pending token and sends them to
- *     login; Login.jsx returns them here after a successful sign-in.
+ *  3. If not signed in, it stores the pending token (lib/pendingJoin,
+ *     survives email confirmation) and sends them to login, or to
+ *     /join?invite= to create an account for the invited email.
+ *     Login.jsx / CompanyGate bring them back here afterwards.
  */
 export default function InviteJoin() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') || '';
   const navigate = useNavigate();
   const { user, authReady } = useApp();
+  const { refreshWorkspaces, selectWorkspace } = useWorkspaceContext() || {};
 
   const [invite, setInvite] = useState(null);
   const [error, setError] = useState('');
@@ -44,6 +47,7 @@ export default function InviteJoin() {
       const { data, error: fetchError } = await getInvitation(token);
       if (!active) return;
       if (fetchError) {
+        clearPendingInvite(); // a dead link must not keep sending them back here
         setStatus('error');
         setError(fetchError.message || 'Unable to load this invitation.');
         return;
@@ -62,22 +66,22 @@ export default function InviteJoin() {
     setStatus('accepting');
     (async () => {
       const { data, error: acceptError } = await acceptInvitation(token);
+      clearPendingInvite();
       if (acceptError) {
         setStatus('error');
         setError(acceptError.message || 'Unable to accept this invitation.');
         return;
       }
       setResult(data);
+      // Switch to the company they just joined.
+      if (data?.workspace?.id) selectWorkspace?.(data.workspace.id);
+      await refreshWorkspaces?.();
       setStatus('done');
     })();
-  }, [authReady, status, user, invite, token]);
+  }, [authReady, status, user, invite, token, refreshWorkspaces, selectWorkspace]);
 
   const handleGoLogin = () => {
-    try {
-      sessionStorage.setItem(INVITE_STORAGE_KEY, JSON.stringify({ token, email: invite?.email || '' }));
-    } catch {
-      // storage unavailable — the link is still reachable after login
-    }
+    savePendingInvite(token, invite?.email || '');
     navigate('/login');
   };
 
@@ -165,7 +169,7 @@ export default function InviteJoin() {
                   <p className="text-xs text-slate-500">
                     Don't have an account yet?{' '}
                     <Link
-                      to="/register"
+                      to={`/join?invite=${encodeURIComponent(token)}`}
                       className="text-emerald-400 hover:text-emerald-300 font-semibold"
                     >
                       Create one with {invite.email}

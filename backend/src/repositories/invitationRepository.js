@@ -11,9 +11,9 @@ const { supabaseAdmin } = require("../config/supabase");
 // Returns invitation rows enriched with the workspace/company/role the
 // invitee is being invited into, so both the public join page and the
 // accept flow can render useful context without extra queries.
+// "*" so details_by (migration 029) comes back once it exists.
 const INVITE_DETAIL_SELECT = `
-  id, workspace_id, email, role_id, department_id, invited_by,
-  token_hash, status, sent_at, expires_at, accepted_at, created_at,
+  *,
   workspaces:workspace_id (
     id, company_id, name, slug, status,
     companies:company_id ( id, name )
