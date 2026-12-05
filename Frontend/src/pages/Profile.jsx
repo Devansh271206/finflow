@@ -19,7 +19,7 @@ const TOAST_STYLE = { background: '#111827', color: '#fff', border: '1px solid r
 
 export const Profile = () => {
   const { user, updateUserProfile } = useApp();
-  const [profile, setProfile] = useState(null);
+  const [, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -65,7 +65,7 @@ export const Profile = () => {
   const handleProfileSave = async (e) => {
     e.preventDefault();
     setSaving(true);
-    const { data, error } = await updateProfile({
+    const { error } = await updateProfile({
       full_name: name,
       avatar_url: avatarUrl,
     });

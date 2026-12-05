@@ -35,7 +35,7 @@ const { EVENT_TYPES } = require("../events/eventTypes");
 // FULL_APPROVER_ROLE_KEYS set plus DEPARTMENT_LEAD (who also has a
 // first-approval-stage role in this state machine, per this file's
 // own header comment on the pending -> dept_approved -> approved flow).
-const LEAVE_APPROVER_ROLE_KEYS = new Set(["ADMIN", "OWNER", "FOUNDER", "HR", "DEPARTMENT_LEAD"]);
+const LEAVE_APPROVER_ROLE_KEYS = new Set(["ADMIN", "OWNER", "FOUNDER", "HR", "DEPARTMENT_LEAD", "DEPT_LEAD"]);
 
 async function resolveLeaveApproverUserIds(workspaceId) {
   const members = await membershipRepository.listByWorkspace(workspaceId);
@@ -214,6 +214,7 @@ async function submitLeaveRequest(
   // Sprint 14: fire-and-forget, never awaited for correctness (see
   // eventBusService.js's documented call pattern) — a notification
   // failure must never fail the leave submission itself.
+  eventBusService.track(
   resolveLeaveApproverUserIds(workspaceId)
     .then((recipientUserIds) => {
       eventBusService.publish(EVENT_TYPES.LEAVE_SUBMITTED, {
@@ -229,7 +230,7 @@ async function submitLeaveRequest(
         metadata: { employeeId, start_date, end_date },
       });
     })
-    .catch((err) => console.error("[leaveRequestService] Failed to resolve leave approvers for event:", err.message));
+    .catch((err) => console.error("[leaveRequestService] Failed to resolve leave approvers for event:", err.message)));
 
   return request;
 }
@@ -352,6 +353,7 @@ async function approveLeaveRequest(id, workspaceId, actorUserId, { asFinalApprov
   });
 
   if (nextStatus === "approved") {
+    eventBusService.track(
     employeeRepository
       .findById(request.employee_id)
       .then((employee) => {
@@ -369,7 +371,7 @@ async function approveLeaveRequest(id, workspaceId, actorUserId, { asFinalApprov
           metadata: { employeeId: request.employee_id },
         });
       })
-      .catch((err) => console.error("[leaveRequestService] Failed to resolve employee for LEAVE_APPROVED event:", err.message));
+      .catch((err) => console.error("[leaveRequestService] Failed to resolve employee for LEAVE_APPROVED event:", err.message)));
   }
 
   return updated;
@@ -402,6 +404,7 @@ async function rejectLeaveRequest(id, workspaceId, actorUserId, reason, actorEmp
     reason,
   });
 
+  eventBusService.track(
   employeeRepository
     .findById(request.employee_id)
     .then((employee) => {
@@ -419,7 +422,7 @@ async function rejectLeaveRequest(id, workspaceId, actorUserId, reason, actorEmp
         metadata: { employeeId: request.employee_id, reason: reason || null },
       });
     })
-    .catch((err) => console.error("[leaveRequestService] Failed to resolve employee for LEAVE_REJECTED event:", err.message));
+    .catch((err) => console.error("[leaveRequestService] Failed to resolve employee for LEAVE_REJECTED event:", err.message)));
 
   return updated;
 }

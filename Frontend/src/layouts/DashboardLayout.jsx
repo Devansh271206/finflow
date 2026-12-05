@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useApp } from '../context/AppContext';
+import usePlatformAdmin from '../hooks/usePlatformAdmin';
 import {
   LayoutDashboard,
   ArrowLeftRight,
@@ -10,6 +11,9 @@ import {
   Target,
   FileText,
   Settings as SettingsIcon,
+  Building,
+  PowerOff,
+  ShieldCheck,
   User,
   LogOut,
   ChevronLeft,
@@ -30,6 +34,8 @@ import {
   IdCard
 } from 'lucide-react';
 import { usePermissionContext } from '../context/PermissionContext';
+import { useCompany } from '../context/companyHooks';
+import { PATH_MODULE, moduleForPath, MODULES } from '../config/companyModules';
 import WorkspaceSwitcher from '../components/WorkspaceSwitcher';
 import Modal from '../components/ui/Modal';
 import Input from '../components/ui/Input';
@@ -41,7 +47,9 @@ import { addTransaction as addTransactionSvc } from '../services/transactionServ
 
 export const DashboardLayout = ({ children }) => {
   const { user, settings, logout } = useApp();
-  const { can } = usePermissionContext() || {};
+  const { can, role } = usePermissionContext() || {};
+  const { isModuleOn, isHeadAdmin, company } = useCompany();
+  const { isPlatformAdmin } = usePlatformAdmin();
   const navigate = useNavigate();
   const location = useLocation();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -64,11 +72,13 @@ export const DashboardLayout = ({ children }) => {
   const [txStatus, setTxStatus] = useState('Completed');
   const [txDate, setTxDate] = useState(new Date().toISOString().split('T')[0]);
 
-  const navItems = [
+  const allNavItems = [
     { name: 'Overview', path: '/dashboard', icon: LayoutDashboard },
     { name: 'My Portal', path: '/portal', icon: IdCard },
     { name: 'Transactions', path: '/transactions', icon: ArrowLeftRight },
-    { name: 'Budgets', path: '/budgets', icon: PieChart },
+    ...(can && can('budgets.read')
+      ? [{ name: 'Budgets', path: '/budgets', icon: PieChart }]
+      : []),
     { name: 'Analytics', path: '/analytics', icon: BarChart3 },
     { name: 'Goals (Legacy)', path: '/goals', icon: Target },
     ...(can && can('departments.read')
@@ -100,8 +110,16 @@ export const DashboardLayout = ({ children }) => {
       : []),
     { name: 'Reports', path: '/reports', icon: FileText },
     { name: 'Profile', path: '/profile', icon: User },
+    ...(isHeadAdmin || role?.key === 'admin'
+      ? [{ name: 'Company', path: '/company', icon: Building }]
+      : []),
     { name: 'Settings', path: '/settings', icon: SettingsIcon },
+    ...(isPlatformAdmin ? [{ name: 'Super admin', path: '/platform', icon: ShieldCheck }] : []),
   ];
+  // Hide pages whose module the company has switched off.
+  const navItems = allNavItems.filter((item) => isModuleOn(PATH_MODULE[item.path]));
+  const offModule = moduleForPath(location.pathname);
+  const pageModuleOff = Boolean(offModule) && !isModuleOn(offModule);
 
   // Sprint 14: notification state (notifications/unreadCount/
   // loadNotifications/handleMarkAllRead) removed — now owned entirely
@@ -432,7 +450,31 @@ export const DashboardLayout = ({ children }) => {
 
         {/* Main Content Body */}
         <main className="flex-1 p-6 md:p-8 max-w-[1600px] w-full mx-auto">
-          {children}
+          {pageModuleOff ? (
+            <div className="max-w-lg mx-auto mt-16 text-center rounded-[18px] bg-[#111827] border border-white/5 p-8">
+              <div className="w-12 h-12 mx-auto mb-4 rounded-xl bg-white/5 flex items-center justify-center text-slate-400">
+                <PowerOff size={22} />
+              </div>
+              <h2 className="text-lg font-bold text-white">
+                {MODULES.find((m) => m.key === offModule)?.label} is turned off
+              </h2>
+              <p className="text-sm text-slate-400 mt-2">
+                {company?.name || 'Your company'} doesn't use this module.
+                {isHeadAdmin ? ' You can turn it on in Company settings.' : ' Ask your head admin if you need it.'}
+              </p>
+              {isHeadAdmin && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/company?tab=modules')}
+                  className="mt-5 px-4 py-2 rounded-xl bg-[#10b981] text-white text-sm font-semibold"
+                >
+                  Open Company settings
+                </button>
+              )}
+            </div>
+          ) : (
+            children
+          )}
         </main>
       </div>
 

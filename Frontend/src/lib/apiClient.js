@@ -69,8 +69,23 @@ async function requestJson(path, { method = "GET", body, params, headers = {}, i
 
     try {
       payload = text ? JSON.parse(text) : null;
-    } catch (error) {
+    } catch {
       payload = null;
+    }
+
+    if (payload === null && text) {
+      // Got a non-JSON body (usually the frontend's index.html): the
+      // request never reached the backend. On Vercel this means
+      // VITE_API_URL is missing or wrong for this deployment.
+      return {
+        data: null,
+        error: {
+          message: import.meta.env.VITE_API_URL
+            ? `The API at ${import.meta.env.VITE_API_URL} did not return JSON (HTTP ${response.status}).`
+            : "Cannot reach the FinFlow API: VITE_API_URL is not set for this deployment.",
+          status: response.status,
+        },
+      };
     }
 
     if (!response.ok || !payload?.success) {

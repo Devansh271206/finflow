@@ -43,6 +43,34 @@ async function markUsed(id) {
  * Burn every outstanding (unused) reset token for a user before issuing
  * a new one, so only the latest emailed link can ever succeed.
  */
+/**
+ * Atomically claim an unused, unexpired token: sets used_at only if it is
+ * still null, so two concurrent requests with the same link cannot both
+ * succeed. Returns the claimed row, or null if it was already used,
+ * expired, or never existed.
+ */
+async function claimByTokenHash(tokenHash) {
+  const { data, error } = await supabaseAdmin
+    .from("password_reset_tokens")
+    .update({ used_at: new Date().toISOString() })
+    .eq("token_hash", tokenHash)
+    .is("used_at", null)
+    .gt("expires_at", new Date().toISOString())
+    .select("id, user_id, email, expires_at")
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+/** Undo a claim when the password update itself failed, so the link can be retried. */
+async function releaseClaim(id) {
+  const { error } = await supabaseAdmin
+    .from("password_reset_tokens")
+    .update({ used_at: null })
+    .eq("id", id);
+  if (error) throw error;
+}
+
 async function invalidateOutstandingForUser(userId) {
   const { error } = await supabaseAdmin
     .from("password_reset_tokens")
@@ -56,5 +84,7 @@ module.exports = {
   create,
   findByTokenHash,
   markUsed,
+  claimByTokenHash,
+  releaseClaim,
   invalidateOutstandingForUser,
 };

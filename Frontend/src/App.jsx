@@ -22,6 +22,9 @@ import Analytics from './pages/Analytics';
 import Goals from './pages/Goals';
 import Profile from './pages/Profile';
 import Settings from './pages/Settings';
+import CompanySettings from './pages/CompanySettings';
+import { CompanyProvider } from './context/CompanyContext';
+import CompanyGate from './components/auth/CompanyGate';
 import Departments from './pages/Departments';
 import TeamManagement from './pages/TeamManagement';
 import Employees from './pages/Employees';
@@ -55,7 +58,11 @@ const ProtectedRoute = ({ children }) => {
     return <Navigate to="/login" replace />;
   }
 
-  return <DashboardLayout>{children}</DashboardLayout>;
+  return (
+    <CompanyGate>
+      <DashboardLayout>{children}</DashboardLayout>
+    </CompanyGate>
+  );
 };
 
 // Animated Page Transition Wrapper
@@ -215,6 +222,11 @@ const AnimatedRoutes = () => {
             <PageTransition><Profile /></PageTransition>
           </ProtectedRoute>
         } />
+        <Route path="/company" element={
+          <ProtectedRoute>
+            <PageTransition><CompanySettings /></PageTransition>
+          </ProtectedRoute>
+        } />
         <Route path="/settings" element={
           <ProtectedRoute>
             <PageTransition><Settings /></PageTransition>
@@ -265,6 +277,7 @@ function App() {
       <AppProvider>
         <WorkspaceProvider>
           <PermissionProvider>
+            <CompanyProvider>
             <DepartmentProvider>
               <EmployeeProvider>
                 <BrowserRouter>
@@ -272,6 +285,7 @@ function App() {
                 </BrowserRouter>
               </EmployeeProvider>
             </DepartmentProvider>
+            </CompanyProvider>
           </PermissionProvider>
         </WorkspaceProvider>
       </AppProvider>

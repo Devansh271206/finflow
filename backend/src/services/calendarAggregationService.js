@@ -30,6 +30,7 @@
  * persisted.
  */
 
+const { isAdminRole, isHRRole, isDeptLeadRole } = require("../utils/dashboardRoleMap");
 const holidayService = require("./holidayService");
 const leaveRequestService = require("./leaveRequestService");
 const employeeRepository = require("../repositories/employeeRepository");
@@ -132,14 +133,13 @@ function buildLeaveEvents(leaveRequests) {
  * options appropriate for the caller's role.
  */
 async function resolveLeaveScope({ workspaceId, userId, roleKey }) {
-  const normalizedRole = String(roleKey || "").toUpperCase();
-  const isAdminOrHR = ["ADMIN", "OWNER", "FOUNDER", "HR"].includes(normalizedRole);
+  const isAdminOrHR = isAdminRole(roleKey) || isHRRole(roleKey);
 
   if (isAdminOrHR) {
     return {}; // no employee/department filter — full workspace visibility
   }
 
-  if (normalizedRole === "DEPARTMENT_LEAD") {
+  if (isDeptLeadRole(roleKey)) {
     const employee = await employeeRepository.findByUserIdInWorkspace(userId, workspaceId);
     if (employee?.department_id) {
       return { department_id: employee.department_id };

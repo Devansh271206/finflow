@@ -15,6 +15,16 @@ const platformAdminService = require("../services/platformAdminService");
 // @desc    List organizations (optionally filtered by status)
 // @route   GET /api/platform/organizations
 // @access  Platform Admin
+/**
+ * GET /api/platform/me — is the caller a super admin? Answered for any
+ * signed-in user (200 either way) so the app can route super admins to
+ * /platform without probing a protected endpoint.
+ */
+const getMe = asyncHandler(async (req, res) => {
+  const isPlatformAdmin = await platformAdminService.isPlatformAdmin(req.user.id);
+  return sendSuccess(res, { message: "OK", data: { isPlatformAdmin } });
+});
+
 const listOrganizations = asyncHandler(async (req, res) => {
   const organizations = await platformAdminService.listOrganizations({
     status: req.query.status,
@@ -71,6 +81,7 @@ const getAnalytics = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  getMe,
   listOrganizations,
   getOrganization,
   activateOrganization,

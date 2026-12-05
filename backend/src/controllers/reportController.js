@@ -35,7 +35,7 @@ const { PERMISSIONS } = require("../utils/permissionRegistry");
 // fallback, so reports behave consistently with every other RBAC'd
 // endpoint during this rollout window.
 async function checkPermission(req, permissionKey) {
-  if (!req.membership) return true;
+  if (!req.membership) return false; // fail closed: no membership, no permissions
   return permissionService.hasPermission(req.membership.roleId, permissionKey);
 }
 

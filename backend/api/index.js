@@ -12,6 +12,19 @@
  * function (/api) while preserving the original request path, so all
  * existing business logic and route mounting in app.js work unchanged.
  */
+const { waitUntil } = require("@vercel/functions");
 const app = require("../src/app");
+const eventBusService = require("../src/services/eventBusService");
 
-module.exports = app;
+// Notifications, activity entries and other events are published
+// without blocking the response. Vercel may freeze the function as
+// soon as the response is sent, so keep it alive until that
+// background work has finished.
+module.exports = (req, res) => {
+  res.on("finish", () => {
+    if (eventBusService.pending.size > 0) {
+      waitUntil(eventBusService.drain());
+    }
+  });
+  return app(req, res);
+};

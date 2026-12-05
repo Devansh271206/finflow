@@ -21,6 +21,7 @@ const ACTIVE_WORKSPACE_STORAGE_KEY = "finflow_active_workspace_id";
  */
 export const WorkspaceProvider = ({ children }) => {
   const { user, authReady } = useApp();
+  const userId = user?.isAuthenticated ? user.id : null;
   const [workspaces, setWorkspaces] = useState([]);
   const [activeWorkspaceId, setActiveWorkspaceIdState] = useState(() => {
     try {
@@ -32,7 +33,7 @@ export const WorkspaceProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   const refreshWorkspaces = useCallback(async () => {
-    if (!user?.isAuthenticated) {
+    if (!userId) {
       setWorkspaces([]);
       setLoading(false);
       return;
@@ -50,14 +51,15 @@ export const WorkspaceProvider = ({ children }) => {
     }
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
+  }, [userId]);
 
+  // Refetch only when the signed-in user changes, not on every auth event.
   useEffect(() => {
     if (authReady) {
       refreshWorkspaces();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authReady, user]);
+  }, [authReady, userId]);
 
   const selectWorkspace = (workspaceId) => {
     setActiveWorkspaceIdState(workspaceId || null);

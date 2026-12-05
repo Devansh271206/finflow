@@ -4,6 +4,7 @@ const { protect } = require("../middleware/authMiddleware");
 const { requirePlatformAdmin } = require("../middleware/requirePlatformAdmin");
 const validateRequest = require("../middleware/validateRequest");
 const {
+  getMe,
   listOrganizations,
   getOrganization,
   activateOrganization,
@@ -21,6 +22,11 @@ const router = express.Router();
 // requirePlatformAdmin.js's header comment for why platform routes are
 // structurally separate from every company/workspace-scoped route.
 router.use(protect);
+
+// The only route open to every signed-in user: it just answers whether
+// the caller is a super admin. Everything below needs the flag.
+router.get("/me", getMe);
+
 router.use(requirePlatformAdmin);
 
 router.get("/dashboard", getDashboard);

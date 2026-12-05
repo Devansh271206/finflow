@@ -103,11 +103,6 @@ export default function WorkspaceInitStep({ status, summary, errorMessage }) {
         />
       </div>
 
-      {!running && summary?.organizationSetup && !summary.organizationSetup.persisted && (
-        <p className="text-xs text-slate-500 text-center pt-2">
-          Your working days and policy preferences were saved to this session and can be finalized in Settings.
-        </p>
-      )}
     </div>
   );
 }

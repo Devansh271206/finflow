@@ -88,4 +88,21 @@ function resolveDashboardRole(roleKey) {
   return ROLE_KEY_TO_DASHBOARD[normalized] || DASHBOARD_ROLES.EMPLOYEE;
 }
 
-module.exports = { DASHBOARD_ROLES, resolveDashboardRole };
+// Role predicates for authorization decisions. Always use these instead of
+// comparing roleKey strings directly: the seeded keys are lowercase
+// ("admin", "finance_ops", "dept_lead", "employee"), and exact
+// comparisons against "ADMIN"/"FINANCE"/"DEPARTMENT_LEAD" silently never
+// match them.
+const isAdminRole = (roleKey) => resolveDashboardRole(roleKey) === DASHBOARD_ROLES.EXECUTIVE;
+const isFinanceRole = (roleKey) => resolveDashboardRole(roleKey) === DASHBOARD_ROLES.FINANCE;
+const isHRRole = (roleKey) => resolveDashboardRole(roleKey) === DASHBOARD_ROLES.HR;
+const isDeptLeadRole = (roleKey) => resolveDashboardRole(roleKey) === DASHBOARD_ROLES.DEPT_LEAD;
+
+module.exports = {
+  DASHBOARD_ROLES,
+  resolveDashboardRole,
+  isAdminRole,
+  isFinanceRole,
+  isHRRole,
+  isDeptLeadRole,
+};

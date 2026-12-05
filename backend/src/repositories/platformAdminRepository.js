@@ -27,6 +27,43 @@ const { supabaseAdmin } = require("../config/supabase");
 const ORG_SELECT_COLUMNS =
   "id, name, slug, logo, industry, currency, timezone, country, owner_user_id, status, created_at, updated_at, deleted_at";
 
+// Company setup columns (migration 027). Selected when present; if the
+// migration hasn't run yet, reads fall back to ORG_SELECT_COLUMNS.
+const SETUP_COLUMNS = "company_code, settings, enabled_modules, dashboard_hidden_cards";
+const UNDEFINED_COLUMN = "42703";
+
+async function selectCompanies(build) {
+  const first = await build(`${ORG_SELECT_COLUMNS}, ${SETUP_COLUMNS}`);
+  if (!first.error || first.error.code !== UNDEFINED_COLUMN) return first;
+  return build(ORG_SELECT_COLUMNS);
+}
+
+/** Map of user id -> { id, email, full_name } from profiles. */
+async function profilesById(userIds) {
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (!ids.length) return new Map();
+  const { data, error } = await supabaseAdmin.from("profiles").select("id, email, full_name").in("id", ids);
+  if (error) throw error;
+  return new Map((data || []).map((p) => [p.id, p]));
+}
+
+async function countMembersForWorkspaces(workspaceIds) {
+  if (!workspaceIds.length) return 0;
+  const { count, error } = await supabaseAdmin
+    .from("memberships")
+    .select("id", { count: "exact", head: true })
+    .in("workspace_id", workspaceIds)
+    .eq("status", "active");
+  if (error) throw error;
+  return count || 0;
+}
+
+function headAdminOf(company, profiles) {
+  const p = profiles.get(company.owner_user_id);
+  if (!company.owner_user_id) return null;
+  return { id: company.owner_user_id, email: p?.email || null, full_name: p?.full_name || null };
+}
+
 async function getWorkspaceIdsForCompany(companyId) {
   const { data, error } = await supabaseAdmin
     .from("workspaces")
@@ -55,40 +92,89 @@ async function countEmployeesForWorkspaces(workspaceIds) {
  * yet; revisit if that assumption stops holding.
  */
 async function listOrganizations({ status } = {}) {
-  let query = supabaseAdmin
-    .from("companies")
-    .select(ORG_SELECT_COLUMNS)
-    .is("deleted_at", null)
-    .order("created_at", { ascending: false });
-
-  if (status) query = query.eq("status", status);
-
-  const { data: companies, error } = await query;
+  const { data: companies, error } = await selectCompanies((columns) => {
+    let query = supabaseAdmin
+      .from("companies")
+      .select(columns)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false });
+    if (status) query = query.eq("status", status);
+    return query;
+  });
   if (error) throw error;
+
+  const profiles = await profilesById((companies || []).map((c) => c.owner_user_id));
 
   return Promise.all(
     (companies || []).map(async (company) => {
       const workspaceIds = await getWorkspaceIdsForCompany(company.id);
-      const employeeCount = await countEmployeesForWorkspaces(workspaceIds);
-      return { ...company, workspaceCount: workspaceIds.length, employeeCount };
+      const [employeeCount, memberCount] = await Promise.all([
+        countEmployeesForWorkspaces(workspaceIds),
+        countMembersForWorkspaces(workspaceIds),
+      ]);
+      return {
+        ...company,
+        head_admin: headAdminOf(company, profiles),
+        workspaceCount: workspaceIds.length,
+        employeeCount,
+        memberCount,
+      };
     })
   );
 }
 
 async function getOrganizationById(id) {
-  const { data: company, error } = await supabaseAdmin
-    .from("companies")
-    .select(ORG_SELECT_COLUMNS)
-    .eq("id", id)
-    .is("deleted_at", null)
-    .maybeSingle();
+  const { data: company, error } = await selectCompanies((columns) =>
+    supabaseAdmin.from("companies").select(columns).eq("id", id).is("deleted_at", null).maybeSingle()
+  );
   if (error) throw error;
   if (!company) return null;
 
-  const workspaceIds = await getWorkspaceIdsForCompany(id);
-  const employeeCount = await countEmployeesForWorkspaces(workspaceIds);
+  const { data: workspaces, error: wsError } = await supabaseAdmin
+    .from("workspaces")
+    .select("id, name, created_at")
+    .eq("company_id", id)
+    .order("created_at", { ascending: true });
+  if (wsError) throw wsError;
+  const workspaceIds = (workspaces || []).map((w) => w.id);
 
-  return { ...company, workspaceCount: workspaceIds.length, employeeCount };
+  let memberships = [];
+  if (workspaceIds.length) {
+    const { data, error: mError } = await supabaseAdmin
+      .from("memberships")
+      .select("id, workspace_id, user_id, status, joined_at, roles:role_id ( key, name )")
+      .in("workspace_id", workspaceIds)
+      .order("joined_at", { ascending: true });
+    if (mError) throw mError;
+    memberships = data || [];
+  }
+
+  const [employeeCount, profiles] = await Promise.all([
+    countEmployeesForWorkspaces(workspaceIds),
+    profilesById([company.owner_user_id, ...memberships.map((m) => m.user_id)]),
+  ]);
+
+  const members = memberships.map((m) => ({
+    id: m.id,
+    workspace_id: m.workspace_id,
+    user_id: m.user_id,
+    email: profiles.get(m.user_id)?.email || null,
+    full_name: profiles.get(m.user_id)?.full_name || null,
+    role: m.roles?.name || m.roles?.key || null,
+    status: m.status,
+    joined_at: m.joined_at,
+    is_head_admin: m.user_id === company.owner_user_id,
+  }));
+
+  return {
+    ...company,
+    head_admin: headAdminOf(company, profiles),
+    workspaces: workspaces || [],
+    members,
+    workspaceCount: workspaceIds.length,
+    memberCount: members.filter((m) => m.status === "active").length,
+    employeeCount,
+  };
 }
 
 async function setOrganizationStatus(id, status) {
@@ -178,7 +264,20 @@ async function getOrganizationGrowth(months = 6) {
     .map(([month, count]) => ({ month, count }));
 }
 
+/** True when this user is a super admin (profiles.is_platform_admin). */
+async function isPlatformAdmin(userId) {
+  if (!userId) return false;
+  const { data, error } = await supabaseAdmin
+    .from("profiles")
+    .select("is_platform_admin")
+    .eq("id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return Boolean(data?.is_platform_admin);
+}
+
 module.exports = {
+  isPlatformAdmin,
   listOrganizations,
   getOrganizationById,
   setOrganizationStatus,

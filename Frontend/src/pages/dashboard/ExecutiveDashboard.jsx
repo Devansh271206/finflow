@@ -7,6 +7,7 @@ import EmptyState from '../../components/ui/EmptyState';
 import KpiGrid from '../../components/dashboard/KpiGrid';
 import QuickActions from '../../components/dashboard/QuickActions';
 import RecentActivity from '../../components/dashboard/RecentActivity';
+import { useDashboardCards } from '../../context/companyHooks';
 
 const LEAVE_STATUS_VARIANT = {
   pending: 'warning',
@@ -42,6 +43,7 @@ const QUICK_ACTIONS = [
  * Receives `data` already fetched once by Dashboard.jsx.
  */
 export default function ExecutiveDashboard({ data, loading }) {
+  const show = useDashboardCards('executive');
   if (loading || !data) {
     return (
       <div className="space-y-6">
@@ -130,18 +132,23 @@ export default function ExecutiveDashboard({ data, loading }) {
 
   return (
     <div className="space-y-6">
+      {show('organization_overview') && (
       <div>
         <h3 className="text-sm font-semibold text-slate-300 mb-3">Organization Overview</h3>
         <KpiGrid items={overviewKpis} />
       </div>
+      )}
 
+      {show('financial_overview') && (
       <div>
         <h3 className="text-sm font-semibold text-slate-300 mb-3">Financial Overview</h3>
         <KpiGrid items={financeKpis} />
       </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Leave Summary */}
+        {show('leave_summary') && (
         <Card>
           <h3 className="text-sm font-semibold text-slate-300 mb-2">Leave Summary</h3>
           {leaveSummary.recent.length === 0 ? (
@@ -170,8 +177,10 @@ export default function ExecutiveDashboard({ data, loading }) {
             </div>
           )}
         </Card>
+        )}
 
         {/* Vendor Summary */}
+        {show('vendor_summary') && (
         <Card>
           <h3 className="text-sm font-semibold text-slate-300 mb-2">Vendor Summary</h3>
           <div className="flex items-center gap-6 mb-3">
@@ -206,11 +215,16 @@ export default function ExecutiveDashboard({ data, loading }) {
             </div>
           )}
         </Card>
+        )}
       </div>
 
+      {show('recent_activity') && (
       <RecentActivity items={recentActivity} />
+      )}
 
+      {show('quick_actions') && (
       <QuickActions actions={QUICK_ACTIONS} />
+      )}
     </div>
   );
 }

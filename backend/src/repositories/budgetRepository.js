@@ -20,6 +20,7 @@
  */
 
 const { supabaseAdmin } = require("../config/supabase");
+const { fetchAllRows } = require("../utils/fetchAllRows");
 
 const SELECT_COLUMNS = `
   id, workspace_id, department_id, category_id, user_id,
@@ -112,15 +113,14 @@ async function remove(id, workspaceId) {
 async function computeSpendForBudgets(workspaceId, budgets) {
   if (!budgets.length) return new Map();
 
-  const { data: transactions, error } = await supabaseAdmin
-    .from("transactions")
-    .select("amount, type, category_id, department_id, budget_id, transaction_date")
-    .eq("workspace_id", workspaceId)
-    .neq("type", "income");
-
-  if (error) throw error;
-
-  const rows = transactions || [];
+  const rows = await fetchAllRows(() =>
+    supabaseAdmin
+      .from("transactions")
+      .select("id, amount, type, category_id, department_id, budget_id, transaction_date")
+      .eq("workspace_id", workspaceId)
+      .neq("type", "income")
+      .order("id", { ascending: true })
+  );
 
   const spendByBudgetId = new Map();
 

@@ -61,6 +61,9 @@ const categoryService = require("./categoryService");
 const departmentService = require("./departmentService");
 const teamService = require("./teamService");
 const leaveTypeService = require("./leaveTypeService");
+const companySettingsService = require("./companySettingsService");
+const { MODULE_KEYS, normaliseModules } = require("../utils/companyModules");
+const { supabaseAdmin } = require("../config/supabase");
 
 const DEFAULT_DEPARTMENTS = ["Engineering", "Human Resources", "Finance", "Operations"];
 const DEFAULT_LEAVE_TYPES = [
@@ -107,6 +110,29 @@ async function createOrganizationWorkspaceAndAdmin({ orgInfo, userId }) {
     country: country || null,
     owner_user_id: userId,
   });
+
+  // Company code, work policy and modules (migration 027). Stored in a
+  // separate update so signup still works before that migration runs.
+  try {
+    const extra = {
+      company_code: await companySettingsService.generateCompanyCode(name),
+      settings: companySettingsService.cleanSettings(orgInfo.settings || {}),
+    };
+    const modules = normaliseModules(orgInfo.enabledModules);
+    // All modules picked = leave NULL ("all on"), so later modules start on too.
+    if (modules && modules.length < MODULE_KEYS.length) extra.enabled_modules = modules;
+    const { data, error } = await supabaseAdmin
+      .from("companies")
+      .update(extra)
+      .eq("id", company.id)
+      .select("*")
+      .single();
+    if (error) throw error;
+    Object.assign(company, data);
+  } catch (err) {
+    if (err instanceof ApiError) throw err; // invalid settings from the wizard
+    console.warn("[onboardingService] Company code/settings not saved (run migration 027):", err.message);
+  }
 
   const workspace = await workspaceRepository.create({
     company_id: company.id,
@@ -172,8 +198,12 @@ async function seedDefaultTeams(workspaceId, departments) {
   }
 }
 
-async function seedDefaultLeaveTypes(workspaceId, actorUserId) {
-  for (const leaveType of DEFAULT_LEAVE_TYPES) {
+async function seedDefaultLeaveTypes(workspaceId, actorUserId, annualDays) {
+  for (const defaults of DEFAULT_LEAVE_TYPES) {
+    const leaveType =
+      defaults.name === "Paid Leave" && Number.isInteger(annualDays)
+        ? { ...defaults, default_annual_days: annualDays }
+        : defaults;
     try {
       await leaveTypeService.createLeaveType(workspaceId, leaveType, actorUserId);
     } catch (err) {
@@ -220,7 +250,7 @@ async function completeOnboarding({ orgInfo, userId }) {
   }
 
   try {
-    await seedDefaultLeaveTypes(workspace.id, userId);
+    await seedDefaultLeaveTypes(workspace.id, userId, orgInfo.settings?.leave_annual_days);
     summary.leaveTypesSeeded = true;
   } catch (err) {
     console.error("[onboardingService] Leave type seeding step failed:", err.message);

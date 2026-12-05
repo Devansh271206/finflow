@@ -54,7 +54,7 @@ const EMPTY_FORM = { merchant: '', amount: '', date: '', notes: '' };
  * two-step draft -> submitted flow already used by
  * TransactionApprovalPanel.jsx elsewhere in the app.
  */
-export function MyExpensesTab({ employee }) {
+export function MyExpensesTab() {
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isFormOpen, setIsFormOpen] = useState(false);

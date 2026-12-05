@@ -113,6 +113,7 @@ async function createTeam(workspaceId, { department_id, name, description }) {
     is_active: true,
   });
 
+  eventBusService.track(
   resolveAdminHRUserIds(workspaceId)
     .then((recipientUserIds) => {
       eventBusService.publish(EVENT_TYPES.TEAM_CREATED, {
@@ -127,7 +128,7 @@ async function createTeam(workspaceId, { department_id, name, description }) {
         metadata: { departmentId: department_id },
       });
     })
-    .catch((err) => console.error("[teamService] Failed to resolve recipients for TEAM_CREATED event:", err.message));
+    .catch((err) => console.error("[teamService] Failed to resolve recipients for TEAM_CREATED event:", err.message)));
 
   return team;
 }

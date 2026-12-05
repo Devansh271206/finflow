@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { CalendarDays, Search, Plus, XCircle, CalendarCheck, Clock, Ban, CheckCircle } from 'lucide-react';
+import { CalendarDays, Search, Plus, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Card from '../components/ui/Card';
 import Modal from '../components/ui/Modal';
@@ -43,7 +43,6 @@ const STATUS_VARIANTS = {
 const LeaveRequests = () => {
   const { can } = usePermissionContext() || {};
   const canManage = can ? can('leave.manage') : false;
-  const canApprove = can ? can('leave.approve') : false;
   const canRead = can ? can('leave.read') : false;
 
   const { selfEmployee } = useEmployeeContext() || {};
