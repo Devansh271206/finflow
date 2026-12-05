@@ -86,5 +86,5 @@ API: `/api/join` (`backend/src/routes/joinRoutes.js`). Pages: `/join`, `/welcome
 - [x] Company → Work policy: default for who fills in joinee details
 - [x] Links: login and company signup pages point joinees to `/join`
 - [x] Tests, lint, build
-- [ ] Run migration 029 in Supabase
-- [ ] Live check: a test joinee asks to join by code, HR approves, details step
+- [x] Run migration 029 in Supabase
+- [x] Live check: a test joinee asks to join by code, HR approves, details step
