@@ -1,11 +1,24 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { useWorkspaceContext } from "./WorkspaceContext";
 import { getSelfEmployee, listEmployees } from "../services/employeeService";
+import { useApp } from "./AppContext";
+import { usePermissionContext } from "./PermissionContext";
+import { useCompany } from "./companyHooks";
+
+// The API caps list pages at 100 rows.
+const PICKER_PAGE_SIZE = 100;
 
 const EmployeeContext = createContext();
 
 export const EmployeeProvider = ({ children }) => {
   const { activeWorkspaceId } = useWorkspaceContext() || {};
+  // Reload when a different user signs in, and only ask for the employee
+  // list when this user may read it and the Employees module is on (it
+  // used to 403 on every page load for everyone else).
+  const userId = useApp()?.user?.id || null;
+  const { can, loading: permissionsLoading } = usePermissionContext() || {};
+  const { isModuleOn } = useCompany();
+  const canListEmployees = !permissionsLoading && Boolean(can?.("employees.read")) && isModuleOn("employees");
   
   // selfEmployee holds the current user's profile for the active workspace
   const [selfEmployee, setSelfEmployee] = useState(null);
@@ -32,17 +45,20 @@ export const EmployeeProvider = ({ children }) => {
   }, [activeWorkspaceId]);
 
   const refreshActiveEmployees = useCallback(async () => {
-    if (!activeWorkspaceId) return;
+    if (!activeWorkspaceId || !canListEmployees) {
+      setActiveEmployees([]);
+      return;
+    }
     setListLoading(true);
-    // Fetch a large page of active employees for dropdown usage
-    const { data, error } = await listEmployees({ status: 'active', pageSize: 1000 });
+    // Active employees for dropdown pickers
+    const { data, error } = await listEmployees({ status: 'active', pageSize: PICKER_PAGE_SIZE });
     if (!error && data?.items) {
       setActiveEmployees(data.items);
     } else {
       setActiveEmployees([]);
     }
     setListLoading(false);
-  }, [activeWorkspaceId]);
+  }, [activeWorkspaceId, canListEmployees]);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,7 +76,9 @@ export const EmployeeProvider = ({ children }) => {
 
       const [selfRes, listRes] = await Promise.all([
         getSelfEmployee(),
-        listEmployees({ status: 'active', pageSize: 1000 })
+        canListEmployees
+          ? listEmployees({ status: 'active', pageSize: PICKER_PAGE_SIZE })
+          : Promise.resolve({ data: { items: [] }, error: null }),
       ]);
 
       if (!cancelled) {
@@ -76,7 +94,7 @@ export const EmployeeProvider = ({ children }) => {
     return () => {
       cancelled = true;
     };
-  }, [activeWorkspaceId]);
+  }, [activeWorkspaceId, userId, canListEmployees]);
 
   const value = {
     selfEmployee,

@@ -71,6 +71,8 @@ const platformAdminRoutes = require("./routes/platformAdminRoutes");
 // Sprint 13: Enterprise Onboarding & Calendar Experience
 const holidayRoutes = require("./routes/holidayRoutes");
 const calendarRoutes = require("./routes/calendarRoutes");
+const companySettingsRoutes = require("./routes/companySettingsRoutes");
+const { requireModule } = require("./middleware/requireModule");
 const onboardingRoutes = require("./routes/onboardingRoutes");
 
 const app = express();
@@ -175,15 +177,15 @@ app.get("/health", (req, res) => {
 // ------------------------------------------------------------------
 app.use("/api/auth", authLimiter, authRoutes);
 app.use("/api/transactions", transactionRoutes);
-app.use("/api/budgets", budgetRoutes);
-app.use("/api/goals", goalRoutes);
+app.use("/api/budgets", requireModule("budgets"), budgetRoutes);
+app.use("/api/goals", requireModule("goals"), goalRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 // Sprint 10: additive — adds GET /api/dashboard/role-summary alongside
 // the existing GET /api/dashboard (dashboardRoutes) above. Same base
 // path, no collision (dashboardRoutes only registers "/").
 app.use("/api/dashboard", roleDashboardRoutes);
-app.use("/api/analytics", analyticsRoutes);
+app.use("/api/analytics", requireModule("analytics"), analyticsRoutes);
 app.use("/api/profile", profileRoutes);
 // Mounted BEFORE the broader /api/notifications router below so
 // /api/notifications/preferences/* is unambiguously routed here first
@@ -193,29 +195,29 @@ app.use("/api/profile", profileRoutes);
 // doubt rather than relying on that path-shape distinction.
 app.use("/api/notifications/preferences", notificationPreferenceRoutes);
 app.use("/api/notifications", notificationRoutes);
-app.use("/api/activity", activityRoutes);
+app.use("/api/activity", requireModule("activity"), activityRoutes);
 app.use("/api/companies", companyRoutes);
 app.use("/api/workspaces", workspaceRoutes);
 app.use("/api/roles", roleRoutes);
 app.use("/api/departments", departmentRoutes);
 app.use("/api/teams", teamRoutes);
-app.use("/api/employees", employeeRoutes);
+app.use("/api/employees", requireModule("employees", { except: ["/me"] }), employeeRoutes);
 app.use("/api/ess", essRoutes);
-app.use("/api/employees/:employeeId/salary-history", salaryHistoryRoutes);
-app.use("/api/employees/:employeeId/documents", employeeDocumentRoutes);
-app.use("/api/employees/:employeeId/payroll", payrollRoutes);
-app.use("/api/payroll", payrollWorkspaceRoutes);
-app.use("/api/employees/:employeeId/timeline", employeeTimelineRoutes);
-app.use("/api/vendors", vendorRoutes);
+app.use("/api/employees/:employeeId/salary-history", requireModule("payroll"), salaryHistoryRoutes);
+app.use("/api/employees/:employeeId/documents", requireModule("employees"), employeeDocumentRoutes);
+app.use("/api/employees/:employeeId/payroll", requireModule("payroll"), payrollRoutes);
+app.use("/api/payroll", requireModule("payroll"), payrollWorkspaceRoutes);
+app.use("/api/employees/:employeeId/timeline", requireModule("employees"), employeeTimelineRoutes);
+app.use("/api/vendors", requireModule("vendors"), vendorRoutes);
 app.use("/api/transactions/:transactionId/attachments", attachmentRoutes);
 app.use("/api/memberships", membershipRoutes);   // <-- add this line (was require'd on line 33 but never mounted — every team-management endpoint was 404ing)
 app.use("/api/memberships/:membershipId/permission-grants", membershipPermissionGrantRoutes);
 app.use("/api/invitations", invitationRoutes);
 
 // Sprint 9: Leave Management
-app.use("/api/leave-types", leaveTypeRoutes);
-app.use("/api/leave-balances", leaveBalanceRoutes);
-app.use("/api/leave-requests", leaveRequestRoutes);
+app.use("/api/leave-types", requireModule("leave"), leaveTypeRoutes);
+app.use("/api/leave-balances", requireModule("leave"), leaveBalanceRoutes);
+app.use("/api/leave-requests", requireModule("leave"), leaveRequestRoutes);
 
 // Sprint 11: Enterprise Reporting & BI Platform
 app.use("/api/reports", reportRoutes);
@@ -224,9 +226,10 @@ app.use("/api/reports", reportRoutes);
 app.use("/api/platform", platformAdminRoutes);
 
 // Sprint 13: Enterprise Onboarding & Calendar Experience
-app.use("/api/holidays", holidayRoutes);
-app.use("/api/calendar", calendarRoutes);
+app.use("/api/holidays", requireModule("calendar"), holidayRoutes);
+app.use("/api/calendar", requireModule("calendar"), calendarRoutes);
 app.use("/api/onboarding", onboardingRoutes);
+app.use("/api/company", companySettingsRoutes);
 
 // ------------------------------------------------------------------
 // 404 + centralized error handling (must be registered last)

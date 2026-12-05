@@ -20,6 +20,17 @@
 
 const ApiError = require("../utils/ApiError");
 const platformAdminRepository = require("../repositories/platformAdminRepository");
+const { MODULES, isModuleEnabled } = require("../utils/companyModules");
+
+/** Adds `modules_on` (resolved list; NULL in the DB means all on) and `setup_complete`. */
+function withModules(org) {
+  if (!org) return org;
+  return {
+    ...org,
+    setup_complete: org.company_code !== undefined,
+    modules_on: MODULES.filter((m) => isModuleEnabled(org, m.key)).map((m) => m.key),
+  };
+}
 
 const VALID_STATUSES = ["active", "suspended"];
 
@@ -27,13 +38,14 @@ async function listOrganizations(filters = {}) {
   if (filters.status && !VALID_STATUSES.includes(filters.status)) {
     throw new ApiError(400, `Invalid status filter. Must be one of: ${VALID_STATUSES.join(", ")}`);
   }
-  return platformAdminRepository.listOrganizations(filters);
+  const orgs = await platformAdminRepository.listOrganizations(filters);
+  return orgs.map(withModules);
 }
 
 async function getOrganizationById(id) {
   const org = await platformAdminRepository.getOrganizationById(id);
   if (!org) throw new ApiError(404, "Organization not found.");
-  return org;
+  return withModules(org);
 }
 
 async function activateOrganization(id) {
@@ -73,7 +85,12 @@ async function getPlatformAnalytics() {
   return { stats, growth };
 }
 
+async function isPlatformAdmin(userId) {
+  return platformAdminRepository.isPlatformAdmin(userId);
+}
+
 module.exports = {
+  isPlatformAdmin,
   listOrganizations,
   getOrganizationById,
   activateOrganization,

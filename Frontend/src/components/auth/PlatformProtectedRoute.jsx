@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import { getPlatformDashboard } from '../../services/platformAdminService';
+import usePlatformAdmin from '../../hooks/usePlatformAdmin';
 import PlatformAdminLayout from '../../layouts/PlatformAdminLayout';
 
 /**
@@ -17,44 +17,18 @@ import PlatformAdminLayout from '../../layouts/PlatformAdminLayout';
  * itself (AppContext.jsx's `user` is built purely from
  * session.user.user_metadata — see that file — and platform-admin
  * status lives in the `profiles` table instead, checked server-side by
- * requirePlatformAdmin middleware). Rather than adding a new profile
- * fetch just to read one boolean, this reuses the platform dashboard
- * call itself as the admin check: 200 means the caller passed
- * requirePlatformAdmin (so render the page with data already in hand),
- * 403/401/error means they didn't (redirect to the regular dashboard).
+ * requirePlatformAdmin middleware). usePlatformAdmin asks
+ * GET /api/platform/me; the server still checks the flag on every
+ * platform request, so this only decides where to route.
  */
 export function PlatformProtectedRoute({ children }) {
   const { user, authReady } = useApp();
-  const [checking, setChecking] = useState(true);
-  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const { isPlatformAdmin, checking } = usePlatformAdmin();
 
-  useEffect(() => {
-    if (!authReady || !user?.isAuthenticated) {
-      setChecking(false);
-      return;
-    }
-    let active = true;
-    getPlatformDashboard().then(({ error }) => {
-      if (!active) return;
-      setIsPlatformAdmin(!error);
-      setChecking(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, [authReady, user?.isAuthenticated]);
-
-  if (!authReady || checking) {
-    return null;
-  }
-
-  if (!user?.isAuthenticated) {
-    return <Navigate to="/login" replace />;
-  }
-
-  if (!isPlatformAdmin) {
-    return <Navigate to="/dashboard" replace />;
-  }
+  if (!authReady) return null;
+  if (!user?.isAuthenticated) return <Navigate to="/login" replace />;
+  if (checking) return null;
+  if (!isPlatformAdmin) return <Navigate to="/dashboard" replace />;
 
   return <PlatformAdminLayout>{children}</PlatformAdminLayout>;
 }

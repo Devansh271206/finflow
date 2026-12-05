@@ -13,6 +13,15 @@ import { apiGet, apiPost, apiDelete } from "../lib/apiClient";
  * ignores it entirely, so this is harmless either way).
  */
 
+/** { isPlatformAdmin } for the signed-in user; never 403s. */
+export async function getPlatformMe() {
+  try {
+    return await apiGet("/platform/me");
+  } catch (error) {
+    return { data: null, error };
+  }
+}
+
 export async function getPlatformDashboard() {
   try {
     return await apiGet("/platform/dashboard");

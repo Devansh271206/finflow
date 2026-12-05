@@ -1,107 +1,87 @@
-import React from 'react';
+import React, { useState } from 'react';
 import Input from '../../../components/ui/Input';
 import { Select, SelectItem } from '../../../components/ui/Select';
+import {
+  COMPANY_SIZES, CURRENCIES, FINANCIAL_YEARS, INDUSTRIES, TIME_ZONES,
+} from '../../../config/companyOptions';
+
+function Field({ label, children }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">{label}</label>
+      {children}
+    </div>
+  );
+}
 
 /**
- * Onboarding Step 1 — Organization Information
- * ------------------------------------------------------------------
- * Pure controlled leaf component. OnboardingWizard.jsx owns `value`
- * (the full org-info object) and `errors`; this only renders inputs
- * and calls onChange(field, newValue) — same controlled-child pattern
- * HolidayFormModal.jsx uses internally, just lifted one level up since
- * the wizard needs this state to survive across steps.
+ * Signup step 1: the company. Only the name is required. Country,
+ * currency, time zone and financial year are pre-filled from the browser
+ * and tucked behind "Change", so most people just type a name and go.
+ * Everything here can be changed later in Company settings.
  */
-
-const INDUSTRIES = [
-  'Software / SaaS', 'IT Services', 'Fintech', 'Healthtech', 'Edtech',
-  'E-commerce', 'Consulting', 'Other',
-];
-
-const COMPANY_SIZES = ['1-10', '11-50', '51-200', '201-500', '500+'];
-
-const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD'];
-
-// Small representative set rather than an exhaustive IANA list — this
-// codebase has no existing timezone picker to defer to (checked:
-// Settings.jsx stores timezone as free text), so a curated list keeps
-// this shippable without pulling in a new dependency for one field.
-const TIME_ZONES = [
-  'Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'Europe/London',
-  'America/New_York', 'America/Los_Angeles', 'UTC',
-];
-
-const FINANCIAL_YEARS = ['April - March', 'January - December', 'July - June'];
-
 export default function OrganizationInfoStep({ value, onChange, errors = {} }) {
   const set = (field) => (e) => onChange(field, e.target.value);
+  const [showRegion, setShowRegion] = useState(false);
 
   return (
     <div className="space-y-4">
       <Input
-        label="Organization Name"
+        label="Company name"
         placeholder="Acme Technologies"
         value={value.organization_name}
         onChange={set('organization_name')}
         error={errors.organization_name}
+        autoFocus
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Industry</label>
-          <Select value={value.industry} onChange={set('industry')}>
-            <SelectItem value="">Select industry</SelectItem>
-            {INDUSTRIES.map((i) => (
-              <SelectItem key={i} value={i}>{i}</SelectItem>
-            ))}
+        <Field label="Industry (optional)">
+          <Select value={value.industry || undefined} onChange={set('industry')} placeholder="Select industry">
+            {INDUSTRIES.map((i) => <SelectItem key={i} value={i}>{i}</SelectItem>)}
           </Select>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Company Size</label>
-          <Select value={value.company_size} onChange={set('company_size')}>
-            <SelectItem value="">Select size</SelectItem>
-            {COMPANY_SIZES.map((s) => (
-              <SelectItem key={s} value={s}>{s} employees</SelectItem>
-            ))}
+        </Field>
+        <Field label="Company size (optional)">
+          <Select value={value.company_size || undefined} onChange={set('company_size')} placeholder="Select size">
+            {COMPANY_SIZES.map((s) => <SelectItem key={s} value={s}>{s} employees</SelectItem>)}
           </Select>
-        </div>
+        </Field>
       </div>
 
-      <Input
-        label="Country"
-        placeholder="India"
-        value={value.country}
-        onChange={set('country')}
-        error={errors.country}
-      />
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Currency</label>
-          <Select value={value.currency} onChange={set('currency')}>
-            {CURRENCIES.map((c) => (
-              <SelectItem key={c} value={c}>{c}</SelectItem>
-            ))}
-          </Select>
+      <div className="rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-slate-400">
+            <span className="text-slate-300 font-semibold">Region:</span>{' '}
+            {[value.country, value.currency, value.time_zone, value.financial_year].filter(Boolean).join(' · ')}
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowRegion((v) => !v)}
+            className="text-xs font-semibold text-[#10b981] hover:underline shrink-0"
+          >
+            {showRegion ? 'Done' : 'Change'}
+          </button>
         </div>
-
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Time Zone</label>
-          <Select value={value.time_zone} onChange={set('time_zone')}>
-            {TIME_ZONES.map((tz) => (
-              <SelectItem key={tz} value={tz}>{tz}</SelectItem>
-            ))}
-          </Select>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Financial Year</label>
-        <Select value={value.financial_year} onChange={set('financial_year')}>
-          {FINANCIAL_YEARS.map((fy) => (
-            <SelectItem key={fy} value={fy}>{fy}</SelectItem>
-          ))}
-        </Select>
+        {showRegion && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+            <Input label="Country" value={value.country} onChange={set('country')} />
+            <Field label="Currency">
+              <Select value={value.currency} onChange={set('currency')}>
+                {CURRENCIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+              </Select>
+            </Field>
+            <Field label="Time zone">
+              <Select value={value.time_zone} onChange={set('time_zone')}>
+                {TIME_ZONES.map((tz) => <SelectItem key={tz} value={tz}>{tz}</SelectItem>)}
+              </Select>
+            </Field>
+            <Field label="Financial year">
+              <Select value={value.financial_year} onChange={set('financial_year')}>
+                {FINANCIAL_YEARS.map((fy) => <SelectItem key={fy} value={fy}>{fy}</SelectItem>)}
+              </Select>
+            </Field>
+          </div>
+        )}
       </div>
     </div>
   );

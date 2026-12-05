@@ -6,6 +6,7 @@ import Skeleton from '../../components/ui/Skeleton';
 import EmptyState from '../../components/ui/EmptyState';
 import KpiGrid from '../../components/dashboard/KpiGrid';
 import QuickActions from '../../components/dashboard/QuickActions';
+import { useDashboardCards } from '../../context/companyHooks';
 
 const APPROVAL_STATUS_VARIANT = {
   submitted: 'warning',
@@ -39,6 +40,7 @@ const QUICK_ACTIONS = [
  * Receives `data` already fetched once by Dashboard.jsx.
  */
 export default function FinanceDashboard({ data, loading }) {
+  const show = useDashboardCards('finance');
   if (loading || !data) {
     return (
       <div className="space-y-6">
@@ -93,10 +95,13 @@ export default function FinanceDashboard({ data, loading }) {
 
   return (
     <div className="space-y-6">
+      {show('kpis') && (
       <KpiGrid items={kpis} />
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Pending Expense Approvals */}
+        {show('expense_approvals') && (
         <Card>
           <h3 className="text-sm font-semibold text-slate-300 mb-2">Pending Expense Approvals</h3>
           {pendingExpenseApprovals.recent.length === 0 ? (
@@ -120,8 +125,10 @@ export default function FinanceDashboard({ data, loading }) {
             </div>
           )}
         </Card>
+        )}
 
         {/* Vendor Payments */}
+        {show('vendor_payments') && (
         <Card>
           <h3 className="text-sm font-semibold text-slate-300 mb-2">Vendor Payments</h3>
           {vendorPayments.length === 0 ? (
@@ -142,9 +149,11 @@ export default function FinanceDashboard({ data, loading }) {
             </div>
           )}
         </Card>
+        )}
       </div>
 
       {/* Recent Transactions */}
+      {show('recent_transactions') && (
       <Card>
         <h3 className="text-sm font-semibold text-slate-300 mb-2">Recent Transactions</h3>
         {recentTransactions.length === 0 ? (
@@ -177,8 +186,11 @@ export default function FinanceDashboard({ data, loading }) {
           </div>
         )}
       </Card>
+      )}
 
+      {show('quick_actions') && (
       <QuickActions actions={QUICK_ACTIONS} />
+      )}
     </div>
   );
 }
