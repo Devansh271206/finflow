@@ -17,10 +17,11 @@ export async function acceptInvitation(token) {
 /**
  * Create + email a workspace invitation (admin / team.invite).
  */
-export async function createInvitation({ email, roleId, departmentId }) {
+export async function createInvitation({ email, roleId, departmentId, detailsBy }) {
   return apiPost("/invitations", {
     email,
     role_id: roleId,
     department_id: departmentId || null,
+    details_by: detailsBy || undefined,
   });
 }

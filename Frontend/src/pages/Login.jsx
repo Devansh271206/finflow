@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
+import { loadPendingInvite } from '../lib/pendingJoin';
 
 export const Login = () => {
   const { login, user, authReady } = useApp();
@@ -19,13 +20,7 @@ export const Login = () => {
   // instead of showing the form over a live session. Not while a sign-in
   // is in progress (handleSubmit navigates itself), and not when an
   // invitation is waiting to be accepted after sign-in.
-  const hasPendingInvite = (() => {
-    try {
-      return Boolean(sessionStorage.getItem('finflow_pending_invite'));
-    } catch {
-      return false;
-    }
-  })();
+  const hasPendingInvite = Boolean(loadPendingInvite());
   if (authReady && user?.isAuthenticated && !loading && !hasPendingInvite) {
     return <Navigate to="/dashboard" replace />;
   }
@@ -48,16 +43,8 @@ export const Login = () => {
       await login(email, password);
       // If the user landed here from a workspace invitation link, return
       // them to the /invite page to accept it after signing in.
-      let pendingInvite = null;
-      try {
-        const raw = sessionStorage.getItem('finflow_pending_invite');
-        if (raw) {
-          pendingInvite = JSON.parse(raw);
-          sessionStorage.removeItem('finflow_pending_invite');
-        }
-      } catch {
-        pendingInvite = null;
-      }
+      // (InviteJoin clears it once accepted or found invalid.)
+      const pendingInvite = loadPendingInvite();
       if (pendingInvite?.token) {
         navigate(`/invite?token=${encodeURIComponent(pendingInvite.token)}`);
         return;
@@ -134,12 +121,20 @@ export const Login = () => {
             </Button>
           </form>
 
-          <p className="text-center text-xs text-slate-400 mt-6">
-            Don't have an account?{' '}
-            <Link to="/register" className="text-emerald-400 hover:text-emerald-300 font-bold transition-colors">
-              Sign up
-            </Link>
-          </p>
+          <div className="text-center text-xs text-slate-400 mt-6 space-y-1.5">
+            <p>
+              New here and your company uses FinFlow?{' '}
+              <Link to="/join" className="text-emerald-400 hover:text-emerald-300 font-bold transition-colors">
+                Join with company code
+              </Link>
+            </p>
+            <p>
+              Setting up a new company?{' '}
+              <Link to="/onboarding" className="text-emerald-400 hover:text-emerald-300 font-bold transition-colors">
+                Create one
+              </Link>
+            </p>
+          </div>
         </Card>
       </motion.div>
     </div>

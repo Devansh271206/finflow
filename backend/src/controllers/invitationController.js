@@ -24,7 +24,7 @@ const createInvitation = asyncHandler(async (req, res) => {
     throw new ApiError(400, "No active workspace resolved for this request");
   }
 
-  const { email, role_id, department_id } = req.body;
+  const { email, role_id, department_id, details_by } = req.body;
   if (!email) throw new ApiError(400, "email is required");
   if (!role_id) throw new ApiError(400, "role_id is required");
 
@@ -33,6 +33,7 @@ const createInvitation = asyncHandler(async (req, res) => {
     email,
     roleId: role_id,
     departmentId: department_id || null,
+    detailsBy: details_by,
     invitedBy: req.user.id,
     frontendUrl: env.FRONTEND_URL,
   });
@@ -66,6 +67,7 @@ const acceptInvitation = asyncHandler(async (req, res) => {
   const result = await invitationService.acceptInvitation(req.params.token, {
     userId: req.user.id,
     userEmail: req.user.email,
+    fullName: req.user.user_metadata?.full_name || req.user.user_metadata?.name || null,
   });
 
   return sendSuccess(res, {

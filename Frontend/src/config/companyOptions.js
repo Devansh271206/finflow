@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS = {
   leave_annual_days: 18,
   expense_approval_threshold: 5000,
   financial_year: 'April - March',
+  joiner_details: 'joiner', // who fills in a new joinee's details: 'joiner' | 'hr'
 };
 
 /** Region defaults from the browser, so most people never touch them. */

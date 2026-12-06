@@ -302,8 +302,8 @@ export default function OnboardingWizard() {
 
         {!signedIn && (
           <p className="text-center text-xs text-slate-500 mt-4">
-            Joining an existing company? Ask its admin to add you, then{' '}
-            <Link to="/login" className="text-[#10b981] hover:underline">log in</Link>.
+            Joining a company that already uses FinFlow?{' '}
+            <Link to="/join" className="text-[#10b981] hover:underline">Join with its company code</Link>.
           </p>
         )}
       </motion.div>

@@ -36,7 +36,7 @@ export const WorkspaceProvider = ({ children }) => {
     if (!userId) {
       setWorkspaces([]);
       setLoading(false);
-      return;
+      return [];
     }
 
     setLoading(true);
@@ -50,6 +50,8 @@ export const WorkspaceProvider = ({ children }) => {
       }
     }
     setLoading(false);
+    // The fresh list (or null on error), for callers that need it now.
+    return !error && Array.isArray(data) ? data : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
