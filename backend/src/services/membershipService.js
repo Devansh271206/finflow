@@ -111,6 +111,20 @@ async function assertNotLastActiveAdmin(existingMember, willRemainAdminActive) {
  * TEAM_MANAGE permission check upstream, so it's treated as Admin-only
  * by default (fail closed) rather than assumed to be Finance/Ops.
  */
+/**
+ * The company's head admin (companies.owner_user_id, whoever registered
+ * the company) can't be demoted, suspended or removed by anyone,
+ * themselves included: the company would be left without the one
+ * account allowed to change company settings.
+ */
+async function assertNotHeadAdmin(existing, workspaceId) {
+  const companySettingsService = require("./companySettingsService");
+  const company = await companySettingsService.findCompanyForWorkspace(workspaceId);
+  if (company?.owner_user_id && existing.user_id === company.owner_user_id) {
+    throw new ApiError(403, "The company's head admin can't be demoted, suspended or removed");
+  }
+}
+
 function assertActorMayTargetMember(actorRoleKey, targetRoleKey) {
   if (actorRoleKey === ADMIN_ROLE_KEY) return;
   if (actorRoleKey === FINANCE_OPS_ROLE_KEY && targetRoleKey !== ADMIN_ROLE_KEY) return;
@@ -187,6 +201,7 @@ async function updateMemberRole(id, workspaceId, roleId, actorRoleKey) {
 
   assertActorMayTargetMember(actorRoleKey, existing.roles?.key);
   assertActorMayAssignRole(actorRoleKey, targetRole.key);
+  if (targetRole.key !== existing.roles?.key) await assertNotHeadAdmin(existing, workspaceId);
   await assertNotLastActiveAdmin(existing, targetRole.key === ADMIN_ROLE_KEY);
 
   return membershipRepository.update(id, { role_id: roleId });
@@ -218,6 +233,7 @@ async function updateMemberStatus(id, workspaceId, status, actorRoleKey) {
 
   assertActorMayTargetMember(actorRoleKey, existing.roles?.key);
   await assertNotLastActiveAdmin(existing, status === "active");
+  if (status !== "active") await assertNotHeadAdmin(existing, workspaceId);
 
   return membershipRepository.update(id, { status });
 }
@@ -235,6 +251,7 @@ async function removeMember(id, workspaceId, actorRoleKey) {
 
   assertActorMayTargetMember(actorRoleKey, existing.roles?.key);
   await assertNotLastActiveAdmin(existing, false);
+  await assertNotHeadAdmin(existing, workspaceId);
 
   return membershipRepository.update(id, { status: "suspended" });
 }

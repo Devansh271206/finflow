@@ -52,6 +52,7 @@ const completeOnboarding = asyncHandler(async (req, res) => {
     weekend_config,
     default_leave_policy,
     default_expense_policy,
+    enabled_modules,
   } = req.body;
 
   if (!organization_name || !String(organization_name).trim()) {
@@ -67,6 +68,20 @@ const completeOnboarding = asyncHandler(async (req, res) => {
       currency,
       timeZone: time_zone,
       financialYear: financial_year,
+      enabledModules: enabled_modules,
+      // Saved on the company (migration 027) instead of being dropped.
+      settings: {
+        ...(company_size !== undefined && { company_size }),
+        ...(financial_year !== undefined && { financial_year }),
+        ...(Array.isArray(working_days) && { working_days }),
+        ...(office_hours && { office_hours }),
+        ...(default_leave_policy?.annual_days !== undefined && {
+          leave_annual_days: Number(default_leave_policy.annual_days),
+        }),
+        ...(default_expense_policy?.approval_threshold !== undefined && {
+          expense_approval_threshold: Number(default_expense_policy.approval_threshold),
+        }),
+      },
     },
     userId: req.user.id,
   });
@@ -82,7 +97,7 @@ const completeOnboarding = asyncHandler(async (req, res) => {
         weekend_config: weekend_config || null,
         default_leave_policy: default_leave_policy || null,
         default_expense_policy: default_expense_policy || null,
-        persisted: false,
+        persisted: summary.company?.settings !== undefined,
       },
     },
   });

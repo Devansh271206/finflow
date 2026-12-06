@@ -7,6 +7,7 @@ import EmptyState from '../../components/ui/EmptyState';
 import KpiGrid from '../../components/dashboard/KpiGrid';
 import QuickActions from '../../components/dashboard/QuickActions';
 import { useApp } from '../../context/AppContext';
+import { useDashboardCards } from '../../context/companyHooks';
 
 const LEAVE_STATUS_VARIANT = {
   pending: 'warning',
@@ -38,6 +39,7 @@ const QUICK_ACTIONS = [
  * router) — this component does no fetching of its own.
  */
 export default function EmployeeDashboard({ data, loading }) {
+  const show = useDashboardCards('employee');
   const { user } = useApp();
 
   if (loading || !data) {
@@ -81,6 +83,7 @@ export default function EmployeeDashboard({ data, loading }) {
       ) : (
         <>
           {/* My Profile */}
+          {show('my_profile') && (
           <Card>
             <h3 className="text-sm font-semibold text-slate-300 mb-4">My Profile</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
@@ -102,8 +105,10 @@ export default function EmployeeDashboard({ data, loading }) {
               </div>
             </div>
           </Card>
+          )}
 
           {/* Leave Balance */}
+          {show('leave_balance') && (
           <div>
             <h3 className="text-sm font-semibold text-slate-300 mb-3">Leave Balance</h3>
             {leaveBalance.length === 0 ? (
@@ -126,9 +131,11 @@ export default function EmployeeDashboard({ data, loading }) {
               />
             )}
           </div>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* My Leave Requests */}
+            {show('my_leave') && (
             <Card>
               <h3 className="text-sm font-semibold text-slate-300 mb-2">My Leave Requests</h3>
               {myLeaveRequests.length === 0 ? (
@@ -157,8 +164,10 @@ export default function EmployeeDashboard({ data, loading }) {
                 </div>
               )}
             </Card>
+            )}
 
             {/* My Expense Requests */}
+            {show('my_expenses') && (
             <Card>
               <h3 className="text-sm font-semibold text-slate-300 mb-2">My Expense Requests</h3>
               {myExpenseRequests.length === 0 ? (
@@ -184,9 +193,11 @@ export default function EmployeeDashboard({ data, loading }) {
                 </div>
               )}
             </Card>
+            )}
           </div>
 
           {/* My Payslips */}
+          {show('my_payslips') && (
           <Card>
             <h3 className="text-sm font-semibold text-slate-300 mb-2">My Payslips</h3>
             {myPayslips.length === 0 ? (
@@ -211,9 +222,11 @@ export default function EmployeeDashboard({ data, loading }) {
               </div>
             )}
           </Card>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Company Announcements (placeholder) */}
+            {show('announcements') && (
             <Card>
               <h3 className="text-sm font-semibold text-slate-300 mb-2">Company Announcements</h3>
               <EmptyState
@@ -223,8 +236,10 @@ export default function EmployeeDashboard({ data, loading }) {
                 className="border-none bg-transparent p-4"
               />
             </Card>
+            )}
 
             {/* Upcoming Holidays (placeholder) */}
+            {show('holidays') && (
             <Card>
               <h3 className="text-sm font-semibold text-slate-300 mb-2">Upcoming Holidays</h3>
               <EmptyState
@@ -234,11 +249,14 @@ export default function EmployeeDashboard({ data, loading }) {
                 className="border-none bg-transparent p-4"
               />
             </Card>
+            )}
           </div>
         </>
       )}
 
+      {show('quick_actions') && (
       <QuickActions actions={QUICK_ACTIONS} />
+      )}
     </div>
   );
 }

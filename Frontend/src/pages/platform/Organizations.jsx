@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Plus, Building2, ChevronRight, Power, PowerOff, Trash2 } from 'lucide-react';
+import { Plus, Building2, ChevronRight, Power, PowerOff, Trash2, Search, Crown } from 'lucide-react';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -18,6 +18,8 @@ import {
   deleteOrganization,
 } from '../../services/platformAdminService';
 
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 /**
  * Organizations Page
  * ------------------------------------------------------------------
@@ -28,7 +30,8 @@ import {
 export function Organizations() {
   const [organizations, setOrganizations] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [search, setSearch] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newOrgName, setNewOrgName] = useState('');
@@ -36,7 +39,7 @@ export function Organizations() {
 
   const loadOrganizations = async () => {
     setLoading(true);
-    const { data, error } = await getOrganizations(statusFilter || undefined);
+    const { data, error } = await getOrganizations(statusFilter === 'all' ? undefined : statusFilter);
     setLoading(false);
     if (error) {
       toast.error(error.message || 'Failed to load organizations.');
@@ -49,6 +52,17 @@ export function Organizations() {
     loadOrganizations();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter]);
+
+  // Search by company name, company code or head admin (name or email).
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return organizations;
+    return organizations.filter((org) =>
+      [org.name, org.company_code, org.head_admin?.email, org.head_admin?.full_name]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    );
+  }, [organizations, search]);
 
   const handleCreate = async () => {
     if (!newOrgName.trim()) {
@@ -102,11 +116,24 @@ export function Organizations() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">Organizations</h1>
-          <p className="text-sm text-slate-400 mt-1">{organizations.length} organizations on this platform.</p>
+          <p className="text-sm text-slate-400 mt-1">
+            {organizations.length} {organizations.length === 1 ? 'company' : 'companies'} registered on this platform.
+          </p>
         </div>
         <div className="flex items-center gap-3">
+          <div className="relative w-56">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Name, code or head admin"
+              aria-label="Search companies"
+              className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400/50"
+            />
+          </div>
           <div className="w-40">
-            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} placeholder="All Statuses">
+            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <SelectItem value="all">All statuses</SelectItem>
               <SelectItem value="active">Active</SelectItem>
               <SelectItem value="suspended">Suspended</SelectItem>
             </Select>
@@ -123,19 +150,19 @@ export function Organizations() {
         </div>
       )}
 
-      {!loading && !organizations.length && (
+      {!loading && !visible.length && (
         <EmptyState
           icon={Building2}
           title="No organizations found"
-          description="No organizations match the current filter, or none have been created yet."
+          description={search ? `Nothing matches "${search}".` : 'No organizations match the current filter, or none have been created yet.'}
           actionText="New Organization"
           onAction={() => setCreateOpen(true)}
         />
       )}
 
-      {!loading && !!organizations.length && (
+      {!loading && !!visible.length && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {organizations.map((org) => (
+          {visible.map((org) => (
             <Card key={org.id} hover={false} className="flex flex-col gap-4">
               <div className="flex items-start justify-between gap-3">
                 <Link to={`/platform/organizations/${org.id}`} className="flex items-center gap-3 min-w-0 group">
@@ -144,15 +171,26 @@ export function Organizations() {
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-white truncate group-hover:underline">{org.name}</p>
-                    <p className="text-xs text-slate-500 truncate">{org.slug}</p>
+                    <p className="text-xs text-slate-500 truncate font-mono">{org.company_code || org.slug}</p>
                   </div>
                 </Link>
                 <Badge variant={org.status === 'active' ? 'success' : 'danger'}>{org.status}</Badge>
               </div>
 
-              <div className="flex items-center gap-4 text-xs text-slate-400">
-                <span>{org.workspaceCount ?? 0} workspaces</span>
-                <span>{org.employeeCount ?? 0} employees</span>
+              <div className="flex items-center gap-1.5 text-xs text-slate-400 min-w-0">
+                <Crown size={12} className="text-amber-400 shrink-0" />
+                <span className="truncate">
+                  {org.head_admin
+                    ? `${org.head_admin.full_name || 'Head admin'}${org.head_admin.email ? ` · ${org.head_admin.email}` : ''}`
+                    : 'No head admin'}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+                <span>{plural(org.memberCount ?? 0, 'member')}</span>
+                <span>{plural(org.employeeCount ?? 0, 'employee')}</span>
+                {Array.isArray(org.modules_on) && <span>{org.modules_on.length} modules on</span>}
+                {org.created_at && <span>Joined {new Date(org.created_at).toLocaleDateString('en-IN')}</span>}
               </div>
 
               <div className="flex items-center gap-2 pt-2 border-t border-white/5">

@@ -238,3 +238,126 @@ test("employees list is scoped to the lead's department (lowercase dept_lead key
     employeeService.getEmployeesForWorkspace = original;
   }
 });
+
+test("company modules: payroll needs employees, unknown keys dropped, NULL means all on", () => {
+  const { normaliseModules, isModuleEnabled } = require(src("utils/companyModules"));
+  assert.deepEqual(normaliseModules(["payroll", "budgets", "nope"]), ["budgets"]);
+  assert.deepEqual(normaliseModules(["employees", "payroll"]), ["employees", "payroll"]);
+  assert.equal(isModuleEnabled({ enabled_modules: null }, "vendors"), true);
+  assert.equal(isModuleEnabled({ enabled_modules: ["budgets"] }, "vendors"), false);
+});
+
+test("company settings: validates code, policy values and head-admin-only edits", async () => {
+  const svc = require(src("services/companySettingsService"));
+  assert.throws(() => svc.validateCode("A"), /3–20 characters/);
+  assert.throws(() => svc.validateCode("AC--ME"), /single hyphens/);
+  assert.doesNotThrow(() => svc.validateCode("ACME-4F2A1"));
+  assert.throws(() => svc.cleanSettings({ working_days: [] }), /at least one working day/);
+  assert.throws(() => svc.cleanSettings({ office_hours: { start: "18:00", end: "09:00" } }), /end after/);
+  assert.deepEqual(svc.cleanSettings({ working_days: ["fri", "mon", "xyz"], leave_annual_days: 20 }), {
+    working_days: ["mon", "fri"],
+    leave_annual_days: 20,
+  });
+
+  const original = svc.findCompanyForWorkspace;
+  // updateForWorkspace calls the module-level function, so stub through the cache path:
+  const { supabaseAdmin } = require(src("config/supabase"));
+  const realFrom = supabaseAdmin.from.bind(supabaseAdmin);
+  supabaseAdmin.from = (table) => ({
+    select() { return this; },
+    eq() { return this; },
+    is() { return this; },
+    maybeSingle: async () =>
+      table === "workspaces"
+        ? { data: { company_id: "c1" }, error: null }
+        : { data: { id: "c1", name: "Acme", owner_user_id: "owner" }, error: null },
+  });
+  try {
+    await assert.rejects(svc.updateForWorkspace("ws1", "someone-else", { name: "X" }), (e) => e.statusCode === 403);
+  } finally {
+    supabaseAdmin.from = realFrom;
+    svc.findCompanyForWorkspace = original;
+  }
+});
+
+test("requireModule blocks a switched-off module and lets /me through", async () => {
+  const svc = require(src("services/companySettingsService"));
+  const original = svc.findCompanyForWorkspace;
+  svc.findCompanyForWorkspace = async () => ({ enabled_modules: ["budgets"] });
+  delete require.cache[require.resolve(src("middleware/requireModule"))];
+  const { requireModule } = require(src("middleware/requireModule"));
+  const run = (mw, req) => new Promise((resolve) => mw(req, {}, (err) => resolve(err || null)));
+  try {
+    const headers = { "x-workspace-id": "ws1" };
+    assert.equal((await run(requireModule("payroll"), { method: "GET", path: "/summary", headers }))?.statusCode, 403);
+    assert.equal(await run(requireModule("budgets"), { method: "GET", path: "/", headers }), null);
+    assert.equal(await run(requireModule("employees", { except: ["/me"] }), { method: "GET", path: "/me", headers }), null);
+    assert.equal(await run(requireModule("payroll"), { method: "GET", path: "/", headers: {} }), null);
+  } finally {
+    svc.findCompanyForWorkspace = original;
+  }
+});
+
+test("super admin: /platform blocks non-super-admins, and company detail resolves modules", async () => {
+  const { supabaseAdmin } = require(src("config/supabase"));
+  const realFrom = supabaseAdmin.from.bind(supabaseAdmin);
+  const { requirePlatformAdmin } = require(src("middleware/requirePlatformAdmin"));
+  const run = (req) => new Promise((resolve) => requirePlatformAdmin(req, {}, (err) => resolve(err || null)));
+  const profileQuery = (flag) => ({
+    select() { return this; },
+    eq() { return this; },
+    maybeSingle: async () => ({ data: { is_platform_admin: flag }, error: null }),
+  });
+  try {
+    supabaseAdmin.from = () => profileQuery(false);
+    assert.equal((await run({ user: { id: "u1" } }))?.statusCode, 403);
+    const svc = require(src("services/platformAdminService"));
+    assert.equal(await svc.isPlatformAdmin("u1"), false);
+
+    supabaseAdmin.from = () => profileQuery(true);
+    const req = { user: { id: "u2" } };
+    assert.equal(await run(req), null);
+    assert.equal(req.isPlatformAdmin, true);
+    assert.equal(await svc.isPlatformAdmin("u2"), true);
+  } finally {
+    supabaseAdmin.from = realFrom;
+  }
+
+  const repo = require(src("repositories/platformAdminRepository"));
+  const svc = require(src("services/platformAdminService"));
+  const original = repo.getOrganizationById;
+  try {
+    repo.getOrganizationById = async () => ({ id: "c1", company_code: "ACME-1", enabled_modules: ["leave"] });
+    const org = await svc.getOrganizationById("c1");
+    assert.deepEqual(org.modules_on, ["leave"]);
+    assert.equal(org.setup_complete, true);
+
+    repo.getOrganizationById = async () => ({ id: "c2" }); // migration 027 not run
+    const legacy = await svc.getOrganizationById("c2");
+    assert.equal(legacy.setup_complete, false);
+    assert.ok(legacy.modules_on.length > 1); // NULL/absent = everything on
+  } finally {
+    repo.getOrganizationById = original;
+  }
+});
+
+test("requireModule can't be skipped by leaving out X-Workspace-Id", async () => {
+  const svc = require(src("services/companySettingsService"));
+  const original = svc.findCompanyForWorkspace;
+  svc.findCompanyForWorkspace = async () => ({ enabled_modules: ["leave"] });
+  delete require.cache[require.resolve(src("middleware/requireModule"))];
+  const { requireModule, checkRequiredModules } = require(src("middleware/requireModule"));
+  try {
+    const req = { method: "GET", path: "/", headers: {} };
+    await new Promise((resolve) => requireModule("budgets")(req, {}, resolve));
+    assert.deepEqual(req.requiredModules, ["budgets"]);
+    req.workspace = { id: "ws-fallback" }; // what resolveWorkspace falls back to
+    assert.equal((await checkRequiredModules(req))?.statusCode, 403);
+
+    const ok = { method: "GET", path: "/", headers: {}, workspace: { id: "ws" } };
+    await new Promise((resolve) => requireModule("leave")(ok, {}, resolve));
+    assert.equal(await checkRequiredModules(ok), null);
+  } finally {
+    svc.findCompanyForWorkspace = original;
+  }
+});

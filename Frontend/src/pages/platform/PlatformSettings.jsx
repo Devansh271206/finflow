@@ -51,9 +51,10 @@ export function PlatformSettings() {
         <div>
           <h3 className="text-sm font-semibold text-white mb-1">Platform Administrator Access</h3>
           <p className="text-sm text-slate-400 leading-relaxed">
-            Platform Admin is granted by setting <code className="text-indigo-300 bg-white/5 px-1.5 py-0.5 rounded">is_platform_admin = true</code>{' '}
-            on a user's profile directly in the database. There is no in-app invitation flow for platform
-            administrators in this release — this is an intentional v1 limitation, not an oversight.
+            Super admins can see every company registered on this FinFlow instance. There is no way to become one
+            from inside the app: whoever runs the server grants it with 
+            <code className="text-indigo-300 bg-white/5 px-1.5 py-0.5 rounded">npm run super-admin -- grant someone@example.com</code> 
+            in the backend folder (<code className="text-indigo-300 bg-white/5 px-1.5 py-0.5 rounded">revoke</code> removes it, <code className="text-indigo-300 bg-white/5 px-1.5 py-0.5 rounded">list</code> shows everyone).
           </p>
         </div>
       </Card>

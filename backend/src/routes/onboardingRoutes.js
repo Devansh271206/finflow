@@ -31,6 +31,7 @@ router.post(
     body("weekend_config").optional({ nullable: true }),
     body("default_leave_policy").optional({ nullable: true }),
     body("default_expense_policy").optional({ nullable: true }),
+    body("enabled_modules").optional({ nullable: true }).isArray().withMessage("enabled_modules must be a list"),
   ],
   validateRequest,
   completeOnboarding

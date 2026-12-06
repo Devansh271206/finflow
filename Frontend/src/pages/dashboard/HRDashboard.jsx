@@ -6,6 +6,7 @@ import Skeleton from '../../components/ui/Skeleton';
 import EmptyState from '../../components/ui/EmptyState';
 import KpiGrid from '../../components/dashboard/KpiGrid';
 import QuickActions from '../../components/dashboard/QuickActions';
+import { useDashboardCards } from '../../context/companyHooks';
 
 const LEAVE_STATUS_VARIANT = {
   pending: 'warning',
@@ -36,6 +37,7 @@ const QUICK_ACTIONS = [
  * Receives `data` already fetched once by Dashboard.jsx.
  */
 export default function HRDashboard({ data, loading }) {
+  const show = useDashboardCards('hr');
   if (loading || !data) {
     return (
       <div className="space-y-6">
@@ -87,10 +89,13 @@ export default function HRDashboard({ data, loading }) {
 
   return (
     <div className="space-y-6">
+      {show('kpis') && (
       <KpiGrid items={kpis} />
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Leave Requests */}
+        {show('leave_requests') && (
         <Card>
           <h3 className="text-sm font-semibold text-slate-300 mb-2">Leave Requests</h3>
           {leaveRequests.recent.length === 0 ? (
@@ -119,8 +124,10 @@ export default function HRDashboard({ data, loading }) {
             </div>
           )}
         </Card>
+        )}
 
         {/* Employees On Leave Today */}
+        {show('on_leave_today') && (
         <Card>
           <h3 className="text-sm font-semibold text-slate-300 mb-2">Employees On Leave Today</h3>
           {employeesOnLeaveToday.length === 0 ? (
@@ -141,10 +148,12 @@ export default function HRDashboard({ data, loading }) {
             </div>
           )}
         </Card>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Upcoming Work Anniversaries */}
+        {show('anniversaries') && (
         <Card>
           <h3 className="text-sm font-semibold text-slate-300 mb-2">Upcoming Work Anniversaries</h3>
           {upcomingAnniversaries.length === 0 ? (
@@ -167,8 +176,10 @@ export default function HRDashboard({ data, loading }) {
             </div>
           )}
         </Card>
+        )}
 
         {/* Upcoming Birthdays (placeholder) */}
+        {show('birthdays') && (
         <Card>
           <h3 className="text-sm font-semibold text-slate-300 mb-2">Upcoming Birthdays</h3>
           <EmptyState
@@ -182,8 +193,10 @@ export default function HRDashboard({ data, loading }) {
             className="border-none bg-transparent p-4"
           />
         </Card>
+        )}
 
         {/* Recent Joinees */}
+        {show('recent_joinees') && (
         <Card>
           <h3 className="text-sm font-semibold text-slate-300 mb-2">Recent Joinees</h3>
           {recentJoinees.length === 0 ? (
@@ -207,9 +220,12 @@ export default function HRDashboard({ data, loading }) {
             </div>
           )}
         </Card>
+        )}
       </div>
 
+      {show('quick_actions') && (
       <QuickActions actions={QUICK_ACTIONS} />
+      )}
     </div>
   );
 }

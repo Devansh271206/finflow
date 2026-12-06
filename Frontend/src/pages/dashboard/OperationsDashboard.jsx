@@ -6,6 +6,7 @@ import Skeleton from '../../components/ui/Skeleton';
 import EmptyState from '../../components/ui/EmptyState';
 import KpiGrid from '../../components/dashboard/KpiGrid';
 import QuickActions from '../../components/dashboard/QuickActions';
+import { useDashboardCards } from '../../context/companyHooks';
 
 function formatDate(dateStr) {
   if (!dateStr) return '—';
@@ -25,6 +26,7 @@ const QUICK_ACTIONS = [
  * Receives `data` already fetched once by Dashboard.jsx.
  */
 export default function OperationsDashboard({ data, loading }) {
+  const show = useDashboardCards('operations');
   if (loading || !data) {
     return (
       <div className="space-y-6">
@@ -70,10 +72,13 @@ export default function OperationsDashboard({ data, loading }) {
 
   return (
     <div className="space-y-6">
+      {show('kpis') && (
       <KpiGrid items={kpis} columns={3} />
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Subscription Renewals */}
+        {show('renewals') && (
         <Card>
           <h3 className="text-sm font-semibold text-slate-300 mb-2">Subscription Renewals</h3>
           {subscriptionRenewals.length === 0 ? (
@@ -97,8 +102,10 @@ export default function OperationsDashboard({ data, loading }) {
             </div>
           )}
         </Card>
+        )}
 
         {/* Cost Optimization */}
+        {show('cost_optimization') && (
         <Card>
           <h3 className="text-sm font-semibold text-slate-300 mb-2">Cost Optimization</h3>
           <p className="text-xs text-slate-500 mb-3">Top vendors by spend — highest-concentration risk first.</p>
@@ -127,10 +134,12 @@ export default function OperationsDashboard({ data, loading }) {
             </div>
           )}
         </Card>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Procurement Summary (placeholder) */}
+        {show('procurement') && (
         <Card>
           <h3 className="text-sm font-semibold text-slate-300 mb-2">Procurement Summary</h3>
           <EmptyState
@@ -144,8 +153,10 @@ export default function OperationsDashboard({ data, loading }) {
             className="border-none bg-transparent p-4"
           />
         </Card>
+        )}
 
         {/* Recent Vendor Activity */}
+        {show('vendor_activity') && (
         <Card>
           <h3 className="text-sm font-semibold text-slate-300 mb-2">Recent Vendor Activity</h3>
           {recentVendorActivity.length === 0 ? (
@@ -168,9 +179,12 @@ export default function OperationsDashboard({ data, loading }) {
             </div>
           )}
         </Card>
+        )}
       </div>
 
+      {show('quick_actions') && (
       <QuickActions actions={QUICK_ACTIONS} />
+      )}
     </div>
   );
 }

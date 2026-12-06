@@ -6,6 +6,7 @@ import Skeleton from '../../components/ui/Skeleton';
 import EmptyState from '../../components/ui/EmptyState';
 import KpiGrid from '../../components/dashboard/KpiGrid';
 import QuickActions from '../../components/dashboard/QuickActions';
+import { useDashboardCards } from '../../context/companyHooks';
 
 const LEAVE_STATUS_VARIANT = {
   pending: 'warning',
@@ -36,6 +37,7 @@ const QUICK_ACTIONS = [
  * Receives `data` already fetched once by Dashboard.jsx.
  */
 export default function DepartmentLeadDashboard({ data, loading }) {
+  const show = useDashboardCards('dept_lead');
   if (loading || !data) {
     return (
       <div className="space-y-6">
@@ -107,10 +109,13 @@ export default function DepartmentLeadDashboard({ data, loading }) {
         <p className="text-sm text-slate-400 mt-1">Department overview and pending approvals.</p>
       </Card>
 
+      {show('kpis') && (
       <KpiGrid items={kpis} />
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Team Overview */}
+        {show('team_overview') && (
         <Card>
           <h3 className="text-sm font-semibold text-slate-300 mb-2">Team Overview</h3>
           {teamOverview.length === 0 ? (
@@ -136,8 +141,10 @@ export default function DepartmentLeadDashboard({ data, loading }) {
             </div>
           )}
         </Card>
+        )}
 
         {/* Pending Leave Requests */}
+        {show('pending_leave') && (
         <Card>
           <h3 className="text-sm font-semibold text-slate-300 mb-2">Pending Leave Requests</h3>
           {pendingLeaveRequests.recent.length === 0 ? (
@@ -166,9 +173,11 @@ export default function DepartmentLeadDashboard({ data, loading }) {
             </div>
           )}
         </Card>
+        )}
       </div>
 
       {/* Pending Expense Requests */}
+      {show('pending_expenses') && (
       <Card>
         <h3 className="text-sm font-semibold text-slate-300 mb-2">Pending Expense Requests</h3>
         {pendingExpenseRequests.recent.length === 0 ? (
@@ -194,8 +203,11 @@ export default function DepartmentLeadDashboard({ data, loading }) {
           </div>
         )}
       </Card>
+      )}
 
+      {show('quick_actions') && (
       <QuickActions actions={QUICK_ACTIONS} />
+      )}
     </div>
   );
 }
