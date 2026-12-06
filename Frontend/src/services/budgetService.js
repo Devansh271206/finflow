@@ -1,5 +1,4 @@
 import { apiGet, apiPost, apiPut, apiDelete } from "../lib/apiClient";
-import { getTransactions } from "./transactionService";
 
 export async function createBudget(budget) {
   try {
@@ -19,17 +18,13 @@ export async function deleteBudget(id) {
 
 export async function getBudgets() {
   try {
-    const [{ data: budgetsData, error: budgetsError }, { data: transactionsData, error: transactionsError }] = await Promise.all([
-      apiGet("/budgets"),
-      getTransactions(),
-    ]);
+    const { data: budgetsData, error: budgetsError } = await apiGet("/budgets");
 
-    if (budgetsError || transactionsError) {
-      return { data: [], error: budgetsError || transactionsError };
+    if (budgetsError) {
+      return { data: [], error: budgetsError };
     }
 
     const budgets = Array.isArray(budgetsData) ? budgetsData : [];
-    const transactions = Array.isArray(transactionsData) ? transactionsData : [];
 
     return {
       data: budgets.map((budget) => ({

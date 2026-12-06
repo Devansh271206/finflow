@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import {
-  Settings as SettingsIcon,
   Bell,
   Globe,
   Database,
   Trash2,
-  Lock,
   Download,
   Loader2
 } from 'lucide-react';
@@ -103,7 +101,7 @@ export const Settings = () => {
       downloadAnchor.click();
       downloadAnchor.remove();
       toast.success('Ledger exported successfully!');
-    } catch (error) {
+    } catch {
       toast.error('Failed to export data.');
     } finally {
       setExporting(false);
@@ -146,7 +144,7 @@ export const Settings = () => {
       setTimeout(() => {
         window.location.reload();
       }, 1200);
-    } catch (error) {
+    } catch {
       toast.error('Failed to wipe data. Please try again.');
     } finally {
       setWiping(false);

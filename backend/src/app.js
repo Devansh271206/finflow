@@ -15,6 +15,7 @@ const rateLimit = require("express-rate-limit");
 
 const env = require("./config/env");
 const { notFound, errorHandler } = require("./middleware/errorHandler");
+const { SupabaseRateLimitStore } = require("./utils/supabaseRateLimitStore");
 
 // Sprint 14: wire notificationService + activityService to
 // eventBusService before any router (and therefore any request) can
@@ -74,9 +75,16 @@ const onboardingRoutes = require("./routes/onboardingRoutes");
 
 const app = express();
 
+// Auth endpoints (password reset, sign-up helpers) need a limit that
+// holds across serverless instances, so on Vercel/production their
+// counters live in Supabase (migrations/023_rate_limits.sql). Locally
+// the default in-memory store is enough.
+const useSharedRateLimits = env.isVercel || env.isProduction;
+
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 50,
+  ...(useSharedRateLimits && { store: new SupabaseRateLimitStore({ prefix: "auth" }) }),
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -85,9 +93,11 @@ const authLimiter = rateLimit({
   },
 });
 
+// A page in the app makes roughly 10-20 API calls, and several users can
+// share one office IP, so 300 per 15 minutes throttled normal use.
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 300,
+  max: 1000,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -107,6 +117,14 @@ const allowedOrigins = env.CORS_ORIGIN
   .split(",")
   .map((origin) => origin.trim());
 
+if ((env.isProduction || env.isVercel) && allowedOrigins.includes("*")) {
+  // eslint-disable-next-line no-console
+  console.warn(
+    "[WARN] CORS_ORIGIN is '*' (or unset): any website can call this API from a browser. " +
+      "Set CORS_ORIGIN to the frontend URL, e.g. https://your-app.vercel.app"
+  );
+}
+
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -117,6 +135,10 @@ app.use(
       return callback(new Error(`CORS: Origin ${origin} not allowed`));
     },
     credentials: true,
+    // Every API call sends Authorization/X-Workspace-Id, so browsers send
+    // a preflight OPTIONS first. Let them cache it (Chrome caps at 2h)
+    // instead of paying a second round trip on every request.
+    maxAge: 7200,
   })
 );
 

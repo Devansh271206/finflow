@@ -50,7 +50,7 @@ function errorHandler(err, req, res, next) {
     message,
     error: {
       details,
-      ...(!env.isProduction && { stack: err.stack }),
+      ...(env.exposeErrorStacks && { stack: err.stack }),
     },
   });
 }

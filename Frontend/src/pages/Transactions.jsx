@@ -3,7 +3,6 @@ import { useApp } from '../context/AppContext';
 import * as LucideIcons from 'lucide-react';
 import {
   Search,
-  Filter,
   Plus,
   Edit2,
   Trash2,

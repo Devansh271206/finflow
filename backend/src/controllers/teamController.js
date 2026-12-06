@@ -20,6 +20,7 @@
  *   Department Leads (req.membership.departmentId), applied below.
  */
 
+const { isDeptLeadRole } = require("../utils/dashboardRoleMap");
 const asyncHandler = require("../utils/asyncHandler");
 const { sendSuccess } = require("../utils/apiResponse");
 const ApiError = require("../utils/ApiError");
@@ -38,7 +39,7 @@ const getTeams = asyncHandler(async (req, res) => {
 
   // Department Lead scope restriction — same pattern as
   // employeeController.js's getEmployees.
-  if (req.membership && req.membership.roleKey === "DEPARTMENT_LEAD") {
+  if (req.membership && isDeptLeadRole(req.membership.roleKey)) {
     department_id = req.membership.departmentId;
   }
 

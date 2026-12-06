@@ -105,7 +105,7 @@ export default function HolidayFormModal({ isOpen, onClose, holiday, onSaved, on
 
     toast.success(isEdit ? 'Holiday updated.' : 'Holiday created.', { style: TOAST_STYLE });
     setDirty(false);
-    onSaved && onSaved(data);
+    onSaved?.(data);
   };
 
   const handleDelete = async () => {
@@ -122,7 +122,7 @@ export default function HolidayFormModal({ isOpen, onClose, holiday, onSaved, on
     }
 
     toast.success('Holiday deleted.', { style: TOAST_STYLE });
-    onDeleted && onDeleted(holiday.id);
+    onDeleted?.(holiday.id);
   };
 
   return (

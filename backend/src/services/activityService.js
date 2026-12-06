@@ -24,6 +24,7 @@
  * their department's activity, Employees see only their own.
  */
 
+const { isAdminRole, isHRRole, isDeptLeadRole } = require("../utils/dashboardRoleMap");
 const activityRepository = require("../repositories/activityRepository");
 const auditLogRepository = require("../repositories/auditLogRepository");
 const employeeRepository = require("../repositories/employeeRepository");
@@ -89,12 +90,11 @@ async function handleEvent(eventType, payload = {}) {
  * activityRepository.listForWorkspace()'s `actorUserIds` contract.
  */
 async function resolveActorScope({ workspaceId, userId, roleKey }) {
-  const normalizedRole = String(roleKey || "").toUpperCase();
-  const isAdminOrHR = ["ADMIN", "OWNER", "FOUNDER", "HR"].includes(normalizedRole);
+  const isAdminOrHR = isAdminRole(roleKey) || isHRRole(roleKey);
 
   if (isAdminOrHR) return null; // no restriction
 
-  if (normalizedRole === "DEPARTMENT_LEAD") {
+  if (isDeptLeadRole(roleKey)) {
     const requester = await employeeRepository.findByUserIdInWorkspace(userId, workspaceId);
     if (!requester?.department_id) return [userId]; // no department resolved — fall back to own-only
     const { rows: deptEmployees } = await employeeRepository.listByWorkspace(workspaceId, {

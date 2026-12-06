@@ -116,6 +116,7 @@ const createVendor = asyncHandler(async (req, res) => {
     next_billing_date: nextBillingDate || null,
   });
 
+  eventBusService.track(
   resolveAdminHRUserIds(req.workspace.id)
     .then((recipientUserIds) => {
       eventBusService.publish(EVENT_TYPES.VENDOR_ADDED, {
@@ -130,7 +131,7 @@ const createVendor = asyncHandler(async (req, res) => {
         metadata: { isSubscription: Boolean(isSubscription) },
       });
     })
-    .catch((err) => console.error("[vendorController] Failed to resolve recipients for VENDOR_ADDED event:", err.message));
+    .catch((err) => console.error("[vendorController] Failed to resolve recipients for VENDOR_ADDED event:", err.message)));
 
   return sendSuccess(res, { statusCode: 201, message: "Vendor created", data: vendor });
 });

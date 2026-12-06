@@ -25,6 +25,7 @@
  * membership -> employee_id mapping to lean on.
  */
 
+const { isAdminRole, isHRRole, isDeptLeadRole, isFinanceRole } = require("../utils/dashboardRoleMap");
 const asyncHandler = require("../utils/asyncHandler");
 const { sendSuccess } = require("../utils/apiResponse");
 const ApiError = require("../utils/ApiError");
@@ -47,16 +48,36 @@ async function resolveActorEmployeeId(userId, workspaceId) {
   return employee?.id || null;
 }
 
+/**
+ * Who may see which leave requests. Leave reasons can be personal or
+ * medical, so leave.read alone (which every Employee has) must not mean
+ * "read everyone's":
+ *   Admin / HR / Finance-Ops  -> every request in the workspace
+ *   Department Lead           -> their own department, plus their own
+ *   anyone else               -> only their own
+ */
+async function leaveVisibility(req) {
+  const roleKey = req.membership?.roleKey;
+  if (isAdminRole(roleKey) || isHRRole(roleKey) || isFinanceRole(roleKey)) return { all: true };
+  const ownEmployeeId = await resolveActorEmployeeId(req.user?.id, req.workspace.id);
+  const departmentId = isDeptLeadRole(roleKey) ? req.membership.departmentId || null : null;
+  return { all: false, ownEmployeeId, departmentId };
+}
+
+function canSeeLeaveRequest(scope, request) {
+  if (scope.all) return true;
+  if (scope.ownEmployeeId && request.employee_id === scope.ownEmployeeId) return true;
+  return Boolean(scope.departmentId && request.employee?.department_id === scope.departmentId);
+}
+
 // Role keys with full ("Admin/HR override") approval authority. Matched
 // case-insensitively, and includes OWNER/FOUNDER as synonyms for ADMIN —
 // the person who created the workspace is commonly seeded with one of
 // those role keys rather than literally "ADMIN", and this file previously
 // only recognized an exact "ADMIN" match, silently locking that person out
 // of leave approvals with a 403.
-const FULL_APPROVER_ROLE_KEYS = new Set(["ADMIN", "OWNER", "FOUNDER"]);
-
 function isFullApprover(roleKey) {
-  return FULL_APPROVER_ROLE_KEYS.has(String(roleKey || "").toUpperCase());
+  return isAdminRole(roleKey);
 }
 
 // @desc    List leave requests (Manager Leave Dashboard when filtered by
@@ -71,10 +92,26 @@ const getLeaveRequests = asyncHandler(async (req, res) => {
     throw new ApiError(400, "No active workspace resolved for this request");
   }
 
+  const scope = await leaveVisibility(req);
+  const query = { ...req.query };
+  if (!scope.all) {
+    const askedForOwn = scope.ownEmployeeId && query.employee_id === scope.ownEmployeeId;
+    if (scope.departmentId && !askedForOwn) {
+      // A lead's own requests may sit in another department; the
+      // department view never widens past their own department.
+      query.department_id = scope.departmentId;
+    } else if (scope.ownEmployeeId) {
+      query.employee_id = scope.ownEmployeeId;
+    } else {
+      // No employee record and no department: nothing to show.
+      return sendSuccess(res, { message: "Leave requests fetched", data: [] });
+    }
+  }
+
   const result = await leaveRequestService.listLeaveRequests(req.workspace.id, {
-    ...req.query,
-    page: req.query.page,
-    limit: req.query.page_size,
+    ...query,
+    page: query.page,
+    limit: query.page_size,
   });
 
   const data = Array.isArray(result)
@@ -93,6 +130,9 @@ const getLeaveRequestById = asyncHandler(async (req, res) => {
   }
 
   const request = await leaveRequestService.getLeaveRequest(req.params.id, req.workspace.id);
+  if (!canSeeLeaveRequest(await leaveVisibility(req), request)) {
+    throw new ApiError(404, "Leave request not found");
+  }
   return sendSuccess(res, { message: "Leave request fetched", data: request });
 });
 
@@ -108,6 +148,10 @@ const createLeaveRequest = asyncHandler(async (req, res) => {
     req.body;
 
   if (!employee_id) throw new ApiError(400, "employee_id is required");
+  const scope = await leaveVisibility(req);
+  if (!scope.all && employee_id !== scope.ownEmployeeId) {
+    throw new ApiError(403, "You can only submit or edit your own leave requests");
+  }
 
   const actorEmployeeId = await resolveActorEmployeeId(req.user?.id, req.workspace.id);
 
@@ -134,6 +178,10 @@ const updateLeaveRequest = asyncHandler(async (req, res) => {
     req.body;
 
   if (!employee_id) throw new ApiError(400, "employee_id is required");
+  const scope = await leaveVisibility(req);
+  if (!scope.all && employee_id !== scope.ownEmployeeId) {
+    throw new ApiError(403, "You can only submit or edit your own leave requests");
+  }
 
   const actorEmployeeId = await resolveActorEmployeeId(req.user?.id, req.workspace.id);
 
@@ -164,8 +212,8 @@ const approveLeaveRequest = asyncHandler(async (req, res) => {
   }
 
   const isAdmin = isFullApprover(req.membership.roleKey);
-  const isHR = String(req.membership.roleKey || "").toUpperCase() === "HR";
-  const isDeptLead = String(req.membership.roleKey || "").toUpperCase() === "DEPARTMENT_LEAD";
+  const isHR = isHRRole(req.membership.roleKey);
+  const isDeptLead = isDeptLeadRole(req.membership.roleKey);
 
   if (isDeptLead) {
     const request = await leaveRequestService.getLeaveRequest(req.params.id, req.workspace.id);
@@ -209,8 +257,8 @@ const rejectLeaveRequest = asyncHandler(async (req, res) => {
   }
 
   const isAdmin = isFullApprover(req.membership.roleKey);
-  const isHR = String(req.membership.roleKey || "").toUpperCase() === "HR";
-  const isDeptLead = String(req.membership.roleKey || "").toUpperCase() === "DEPARTMENT_LEAD";
+  const isHR = isHRRole(req.membership.roleKey);
+  const isDeptLead = isDeptLeadRole(req.membership.roleKey);
 
   if (isDeptLead) {
     const request = await leaveRequestService.getLeaveRequest(req.params.id, req.workspace.id);
@@ -244,6 +292,14 @@ const cancelLeaveRequest = asyncHandler(async (req, res) => {
     throw new ApiError(400, "No active workspace resolved for this request");
   }
 
+  const scope = await leaveVisibility(req);
+  if (!scope.all) {
+    const request = await leaveRequestService.getLeaveRequest(req.params.id, req.workspace.id);
+    if (!canSeeLeaveRequest(scope, request)) {
+      throw new ApiError(403, "You can only cancel your own (or your department's) leave requests");
+    }
+  }
+
   const updated = await leaveRequestService.cancelLeaveRequest(
     req.params.id,
     req.workspace.id,
@@ -260,6 +316,16 @@ const cancelLeaveRequest = asyncHandler(async (req, res) => {
 const getLeaveHistory = asyncHandler(async (req, res) => {
   if (!req.workspace) {
     throw new ApiError(400, "No active workspace resolved for this request");
+  }
+
+  const scope = await leaveVisibility(req);
+  if (!scope.all && req.params.employeeId !== scope.ownEmployeeId) {
+    const employee = scope.departmentId
+      ? await employeeRepository.findByIdInWorkspace(req.params.employeeId, req.workspace.id)
+      : null;
+    if (!employee || employee.department_id !== scope.departmentId) {
+      throw new ApiError(403, "You can only view leave history for yourself or your department");
+    }
   }
 
   const history = await leaveRequestService.getLeaveHistory(req.params.employeeId, req.workspace.id);

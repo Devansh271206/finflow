@@ -21,6 +21,19 @@ const { sendSuccess } = require("../utils/apiResponse");
 const ApiError = require("../utils/ApiError");
 const employeeService = require("../services/employeeService");
 const departmentRepository = require("../repositories/departmentRepository");
+const employeeRepository = require("../repositories/employeeRepository");
+const { isDeptLeadRole } = require("../utils/dashboardRoleMap");
+
+// A Department Lead only sees their own department. Returns that
+// department id, or throws if the lead has none assigned (otherwise an
+// unassigned lead would fall through to the unscoped, everyone view).
+function deptLeadScope(req) {
+  if (!req.membership || !isDeptLeadRole(req.membership.roleKey)) return null;
+  if (!req.membership.departmentId) {
+    throw new ApiError(403, "No department is assigned to your membership");
+  }
+  return req.membership.departmentId;
+}
 
 // @desc    Get all employees for the resolved workspace
 // @route   GET /api/employees?department_id=&employment_status=&employment_type=
@@ -43,9 +56,8 @@ const getEmployees = asyncHandler(async (req, res) => {
   } = req.query;
 
   // Department Lead scope restriction
-  if (req.membership && req.membership.roleKey === 'DEPARTMENT_LEAD') {
-    department_id = req.membership.departmentId;
-  }
+  const leadDepartmentId = deptLeadScope(req);
+  if (leadDepartmentId) department_id = leadDepartmentId;
 
   const result = await employeeService.getEmployeesForWorkspace(req.workspace.id, {
     departmentId: department_id,
@@ -77,16 +89,24 @@ const getSelfEmployee = asyncHandler(async (req, res) => {
     throw new ApiError(400, "No active workspace resolved for this request");
   }
 
-  // Fetch all employees in the workspace to bypass service limitations, then filter by userId
-  const result = await employeeService.getEmployeesForWorkspace(req.workspace.id, { pageSize: 1000 });
-  let employee = result.items.find((emp) => emp.user_id === req.user.id);
+  // Direct lookup by user. (The old version listed "1000" employees and
+  // searched them, but lists are capped at 100, so past 100 employees it
+  // created a duplicate record on every call.)
+  const existing = await employeeRepository.findByUserIdInWorkspace(req.user.id, req.workspace.id);
+  let employee = existing ? await employeeService.getEmployee(existing.id, req.workspace.id) : null;
 
   if (!employee) {
-    // Auto-create an employee record for this user if one doesn't exist
-    // First, find or create a default department
-    let departments = await departmentRepository.listByWorkspace(req.workspace.id);
-    let defaultDept = departments.find(d => d.is_active !== false) || departments[0];
-
+    // Auto-create an employee record for this user. Use the department
+    // their workspace membership is in; only fall back to the first
+    // active department (or a new "General") when the membership has none.
+    let defaultDept = null;
+    if (req.membership?.departmentId) {
+      defaultDept = await departmentRepository.findByIdInWorkspace(req.membership.departmentId, req.workspace.id);
+    }
+    if (!defaultDept) {
+      const departments = await departmentRepository.listByWorkspace(req.workspace.id);
+      defaultDept = departments.find((d) => d.is_active !== false) || departments[0];
+    }
     if (!defaultDept) {
       defaultDept = await departmentRepository.create({ workspace_id: req.workspace.id, name: "General" });
     }
@@ -129,8 +149,9 @@ const getEmployeeById = asyncHandler(async (req, res) => {
   }
 
   // Department Lead scope restriction
-  if (req.membership && req.membership.roleKey === 'DEPARTMENT_LEAD') {
-    if (employee.departmentId !== req.membership.departmentId) {
+  const leadDepartmentId = deptLeadScope(req);
+  if (leadDepartmentId) {
+    if (employee.department_id !== leadDepartmentId) {
       throw new ApiError(403, "Not authorized to view employees outside your department");
     }
   }
@@ -147,9 +168,10 @@ const getDirectReports = asyncHandler(async (req, res) => {
   }
 
   // Department Lead scope restriction
-  if (req.membership && req.membership.roleKey === 'DEPARTMENT_LEAD') {
+  const leadDepartmentId = deptLeadScope(req);
+  if (leadDepartmentId) {
     const manager = await employeeService.getEmployee(req.params.id, req.workspace.id);
-    if (!manager || manager.departmentId !== req.membership.departmentId) {
+    if (!manager || manager.department_id !== leadDepartmentId) {
       throw new ApiError(403, "Not authorized to view direct reports outside your department");
     }
   }

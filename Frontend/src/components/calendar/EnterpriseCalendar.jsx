@@ -193,7 +193,7 @@ function DayCell({ dateStr, isToday, isOutsideMonth, dayNumber, dayEvents, onDat
             key={ev.id}
             onClick={(e) => {
               e.stopPropagation();
-              onEventClick && onEventClick(ev);
+              onEventClick?.(ev);
             }}
             title={ev.title}
             className="text-[10px] font-medium truncate w-full px-1.5 py-0.5 rounded"

@@ -256,6 +256,7 @@ async function createEmployee(workspaceId, payload) {
     notes: notes || null,
   });
 
+  eventBusService.track(
   resolveAdminHRUserIds(workspaceId)
     .then((recipientUserIds) => {
       eventBusService.publish(EVENT_TYPES.EMPLOYEE_CREATED, {
@@ -270,7 +271,7 @@ async function createEmployee(workspaceId, payload) {
         metadata: { departmentId },
       });
     })
-    .catch((err) => console.error("[employeeService] Failed to resolve recipients for EMPLOYEE_CREATED event:", err.message));
+    .catch((err) => console.error("[employeeService] Failed to resolve recipients for EMPLOYEE_CREATED event:", err.message)));
 
   return normalizeEmployee(employee);
 }
@@ -342,6 +343,7 @@ async function updateEmployee(id, workspaceId, payload) {
 
   const updated = await employeeRepository.update(id, updatePayload);
 
+  eventBusService.track(
   resolveAdminHRUserIds(workspaceId)
     .then((recipientUserIds) => {
       eventBusService.publish(EVENT_TYPES.EMPLOYEE_UPDATED, {
@@ -356,7 +358,7 @@ async function updateEmployee(id, workspaceId, payload) {
         metadata: { changedFields: Object.keys(updatePayload) },
       });
     })
-    .catch((err) => console.error("[employeeService] Failed to resolve recipients for EMPLOYEE_UPDATED event:", err.message));
+    .catch((err) => console.error("[employeeService] Failed to resolve recipients for EMPLOYEE_UPDATED event:", err.message)));
 
   return normalizeEmployee(updated);
 }

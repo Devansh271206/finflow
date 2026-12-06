@@ -58,7 +58,7 @@ export default function NotificationDropdown({ notifications, loading, onMarkRea
       <button
         type="button"
         onClick={() => {
-          onClose && onClose();
+          onClose?.();
           navigate('/notifications');
         }}
         className="w-full text-center text-xs font-semibold text-slate-400 hover:text-white py-3 border-t border-white/5 transition-colors"

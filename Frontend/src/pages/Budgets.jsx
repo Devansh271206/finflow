@@ -9,7 +9,6 @@ import {
   CreditCard,
   Plus,
   Edit2,
-  Calendar,
   AlertTriangle,
   Loader2,
   PieChart
@@ -26,7 +25,6 @@ import {
   getBudgets,
   updateBudget,
   createBudget,
-  deleteBudget,
 } from "../services/budgetService";
 import { getCategories } from "../services/categoryService";
 
@@ -130,7 +128,7 @@ export const Budgets = () => {
       return;
     }
 
-    const { data, error } = await createBudget({
+    const { error } = await createBudget({
       categoryId,
       limit: Number(budgetLimit),
       month: budgetMonth,

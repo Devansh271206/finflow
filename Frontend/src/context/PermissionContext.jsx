@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { useWorkspaceContext } from "./WorkspaceContext";
+import { useApp } from "./AppContext";
 import { apiGet } from "../lib/apiClient";
 
 const PermissionContext = createContext();
@@ -15,6 +16,10 @@ const PermissionContext = createContext();
  */
 export const PermissionProvider = ({ children }) => {
   const { activeWorkspaceId } = useWorkspaceContext() || {};
+  // Refetch when the signed-in user changes too: signing out and in as
+  // someone else in the same workspace kept the previous user's
+  // permissions (and sidebar) until a full reload.
+  const userId = useApp()?.user?.id || null;
   const [role, setRole] = useState(null);
   const [permissions, setPermissions] = useState([]);
   const [departmentId, setDepartmentId] = useState(null);
@@ -40,7 +45,7 @@ export const PermissionProvider = ({ children }) => {
       }
     }
 
-    if (activeWorkspaceId) {
+    if (activeWorkspaceId && userId) {
       fetchPermissions();
     } else {
       setRole(null);
@@ -51,7 +56,7 @@ export const PermissionProvider = ({ children }) => {
     return () => {
       cancelled = true;
     };
-  }, [activeWorkspaceId]);
+  }, [activeWorkspaceId, userId]);
 
   const can = (permissionKey) => permissions.includes(permissionKey);
 

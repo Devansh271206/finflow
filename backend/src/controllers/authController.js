@@ -17,6 +17,7 @@ const { sendSuccess, sendError } = require("../utils/apiResponse");
 const ApiError = require("../utils/ApiError");
 const env = require("../config/env");
 const passwordResetService = require("../services/passwordResetService");
+const eventBusService = require("../services/eventBusService");
 
 // @desc    Register a new user
 // @route   POST /api/auth/register
@@ -150,16 +151,16 @@ const refreshToken = asyncHandler(async (req, res) => {
 const forgotPassword = asyncHandler(async (req, res) => {
   const { email } = req.body;
 
-  // Always returns the same generic message (also for unknown emails)
-  // to avoid leaking which addresses have accounts.
-  const result = await passwordResetService.requestPasswordReset({
-    email,
-    frontendUrl: env.FRONTEND_URL,
-  });
+  // Answer immediately and identically for every address, and do the
+  // lookup + email in the background: a different response, error or
+  // response time for real accounts would reveal which emails exist.
+  // Failures (e.g. email provider not configured) are logged, not shown.
+  eventBusService
+    .track(passwordResetService.requestPasswordReset({ email, frontendUrl: env.FRONTEND_URL }))
+    .catch((err) => console.error("[forgotPassword] Reset email failed:", err.message));
 
   return sendSuccess(res, {
     message: "If an account exists for that email, a password reset link has been sent.",
-    data: { emailSent: result.emailSent },
   });
 });
 
