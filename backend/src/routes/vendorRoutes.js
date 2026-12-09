@@ -8,6 +8,8 @@ const validateRequest = require("../middleware/validateRequest");
 const {
   getVendors,
   getVendorById,
+  getSubscriptions,
+  getVendorAnalytics,
   createVendor,
   updateVendor,
 } = require("../controllers/vendorController");
@@ -20,9 +22,13 @@ router.use(resolveWorkspace);
 
 router.get("/", authorize(PERMISSIONS.VENDORS_READ), getVendors);
 
+// Named routes go before "/:id", or "/:id" would take "analytics" as an id.
+router.get("/subscriptions", authorize(PERMISSIONS.VENDORS_READ), getSubscriptions);
+router.get("/analytics", authorize(PERMISSIONS.VENDORS_READ), getVendorAnalytics);
+
 router.get(
   "/:id",
-  [param("id").notEmpty()],
+  [param("id").isUUID().withMessage("Invalid vendor id")],
   validateRequest,
   authorize(PERMISSIONS.VENDORS_READ),
   getVendorById
@@ -42,7 +48,7 @@ router.post(
 router.patch(
   "/:id",
   [
-    param("id").notEmpty(),
+    param("id").isUUID().withMessage("Invalid vendor id"),
     body("name").optional().trim().notEmpty().withMessage("Vendor name cannot be empty"),
     body("contactEmail").optional().isEmail().withMessage("contactEmail must be a valid email"),
     body("is_active").optional().isBoolean().withMessage("is_active must be a boolean"),

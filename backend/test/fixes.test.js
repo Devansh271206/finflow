@@ -412,3 +412,13 @@ test("creating another workspace is refused: one workspace per company", async (
   assert.equal(err.statusCode, 409);
   assert.match(err.message, /single workspace/);
 });
+
+test("vendor routes: /analytics and /subscriptions exist and come before /:id", () => {
+  const router = require(src("routes/vendorRoutes"));
+  const gets = router.stack.filter((l) => l.route && l.route.methods.get).map((l) => l.route.path);
+  const byId = gets.indexOf("/:id");
+  for (const named of ["/analytics", "/subscriptions"]) {
+    assert.ok(gets.includes(named), `${named} is registered`);
+    assert.ok(gets.indexOf(named) < byId, `${named} comes before /:id`);
+  }
+});
