@@ -54,25 +54,48 @@ async function resolveDetailsBy(workspaceId, requested) {
 
 /**
  * Make sure this user has an employee record in the workspace (used on
- * invite accept, request approval and GET /employees/me). Department:
- * the one given, else the first active one, else a new "General".
+ * invite accept, request approval and GET /employees/me).
+ *  - A record HR already made with the same email (and no login yet) is
+ *    linked to this user instead of making a second one.
+ *  - Department: the one given, else "General" (created if missing).
+ *    Never just the first department in the list.
+ *  - Designation: "Founder" for the company's head admin, else "Member"
+ *    for HR to change.
  */
 async function ensureEmployeeForMember(workspaceId, { userId, email, fullName, departmentId }) {
   const existing = await employeeRepository.findByUserIdInWorkspace(userId, workspaceId);
   if (existing) return existing;
+
+  const normalisedEmail = String(email || "").trim().toLowerCase();
+  if (normalisedEmail) {
+    const byEmail = await employeeRepository.findByEmailInWorkspace(workspaceId, normalisedEmail);
+    if (byEmail && !byEmail.user_id) {
+      return employeeRepository.update(byEmail.id, { user_id: userId });
+    }
+    // Taken by someone else's record: still make one, just without the email.
+    if (byEmail) email = null;
+  }
 
   let department = departmentId
     ? await departmentRepository.findByIdInWorkspace(departmentId, workspaceId)
     : null;
   if (!department) {
     const departments = await departmentRepository.listByWorkspace(workspaceId);
-    department = departments.find((d) => d.is_active !== false) || departments[0];
+    department = departments.find((d) => String(d.name || "").trim().toLowerCase() === "general");
   }
   if (!department) {
     department = await departmentRepository.create({ workspace_id: workspaceId, name: "General" });
   }
 
-  const name = cleanText(fullName, 120) || String(email || "").split("@")[0] || "User";
+  let isHeadAdmin = false;
+  try {
+    const company = await companySettingsService.findCompanyForWorkspace(workspaceId);
+    isHeadAdmin = Boolean(company && company.owner_user_id === userId);
+  } catch {
+    isHeadAdmin = false;
+  }
+
+  const name = cleanText(fullName, 120) || String(email || normalisedEmail).split("@")[0] || "User";
   const employeeCode = `EMP-${name.replace(/[^A-Za-z]/g, "").substring(0, 4).toUpperCase() || "USER"}${userId
     .substring(0, 4)
     .toUpperCase()}`;
@@ -80,8 +103,8 @@ async function ensureEmployeeForMember(workspaceId, { userId, email, fullName, d
   return employeeService.createEmployee(workspaceId, {
     employeeCode,
     fullName: name,
-    email,
-    designation: "Member",
+    email: email || null,
+    designation: isHeadAdmin ? "Founder" : "Member",
     departmentId: department.id,
     userId,
     dateOfJoining: new Date().toISOString().split("T")[0],

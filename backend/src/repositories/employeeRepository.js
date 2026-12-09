@@ -188,7 +188,8 @@ async function findByEmailInWorkspace(workspaceId, email, excludeId = null) {
     .from("employees")
     .select(SELECT_COLUMNS)
     .eq("workspace_id", workspaceId)
-    .ilike("email", email);
+    // Case-insensitive exact match: % and _ in an address are not wildcards.
+    .ilike("email", String(email).replace(/[%_\\]/g, "\\$&"));
 
   if (excludeId) {
     query = query.neq("id", excludeId);

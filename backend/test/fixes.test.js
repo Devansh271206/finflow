@@ -488,3 +488,73 @@ test("employee documents accept the HR letter types the Letters page saves", () 
     assert.ok(VALID_DOCUMENT_TYPES.includes(type), type);
   }
 });
+
+
+test("join: a record HR made with the same email is linked, not duplicated", async () => {
+  const join = require(src("services/joinService"));
+  const employees = require(src("repositories/employeeRepository"));
+  const real = { byUser: employees.findByUserIdInWorkspace, byEmail: employees.findByEmailInWorkspace, update: employees.update };
+  const updates = [];
+  employees.findByUserIdInWorkspace = async () => null;
+  employees.findByEmailInWorkspace = async () => ({ id: "emp1", user_id: null });
+  employees.update = async (id, payload) => { updates.push([id, payload]); return { id, ...payload }; };
+  try {
+    const linked = await join.ensureEmployeeForMember("ws1", { userId: "u1", email: "Arjun@Nimbus.test", fullName: "Arjun" });
+    assert.equal(linked.id, "emp1");
+    assert.deepEqual(updates, [["emp1", { user_id: "u1" }]]);
+  } finally {
+    Object.assign(employees, { findByUserIdInWorkspace: real.byUser, findByEmailInWorkspace: real.byEmail, update: real.update });
+  }
+});
+
+test("join: with no department the record goes to General, and the head admin is the Founder", async () => {
+  const join = require(src("services/joinService"));
+  const employees = require(src("repositories/employeeRepository"));
+  const departments = require(src("repositories/departmentRepository"));
+  const employeeService = require(src("services/employeeService"));
+  const settings = require(src("services/companySettingsService"));
+  const real = {
+    byUser: employees.findByUserIdInWorkspace, byEmail: employees.findByEmailInWorkspace,
+    list: departments.listByWorkspace, create: employeeService.createEmployee, company: settings.findCompanyForWorkspace,
+  };
+  const created = [];
+  employees.findByUserIdInWorkspace = async () => null;
+  employees.findByEmailInWorkspace = async () => null;
+  departments.listByWorkspace = async () => [
+    { id: "d_cs", name: "Customer Success", is_active: true },
+    { id: "d_gen", name: "General", is_active: true },
+  ];
+  employeeService.createEmployee = async (ws, payload) => { created.push(payload); return payload; };
+  settings.findCompanyForWorkspace = async () => ({ owner_user_id: "owner" });
+  try {
+    await join.ensureEmployeeForMember("ws1", { userId: "owner-user", email: "o@x.co", fullName: "Olu" });
+    await join.ensureEmployeeForMember("ws1", { userId: "owner", email: "p@x.co", fullName: "Priya" });
+    assert.equal(created[0].departmentId, "d_gen");
+    assert.equal(created[0].designation, "Member");
+    assert.equal(created[1].designation, "Founder");
+  } finally {
+    Object.assign(employees, { findByUserIdInWorkspace: real.byUser, findByEmailInWorkspace: real.byEmail });
+    departments.listByWorkspace = real.list;
+    employeeService.createEmployee = real.create;
+    settings.findCompanyForWorkspace = real.company;
+  }
+});
+
+test("employee email lookup treats % and _ literally", async () => {
+  const employees = require(src("repositories/employeeRepository"));
+  const { supabaseAdmin } = require(src("config/supabase"));
+  const realFrom = supabaseAdmin.from.bind(supabaseAdmin);
+  let pattern = null;
+  supabaseAdmin.from = () => ({
+    select() { return this; },
+    eq() { return this; },
+    ilike(_col, value) { pattern = value; return this; },
+    maybeSingle: async () => ({ data: null, error: null }),
+  });
+  try {
+    await employees.findByEmailInWorkspace("ws1", "a_b%c@x.co");
+    assert.equal(pattern, String.raw`a\_b\%c@x.co`);
+  } finally {
+    supabaseAdmin.from = realFrom;
+  }
+});

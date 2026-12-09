@@ -190,6 +190,27 @@ async function getDirectReports(managerId, workspaceId) {
  * [Sprint 7] are all optional, free-form, and require no validation
  * beyond what the route-level express-validator chain already applies.
  */
+/**
+ * The login this email belongs to, when that person is already an active
+ * member of the workspace and has no employee record yet. Lets HR add a
+ * record by email and have it linked to the right login straight away.
+ * (People who join later are linked by joinService.ensureEmployeeForMember.)
+ */
+async function findMemberUserIdByEmail(workspaceId, email) {
+  if (!email) return null;
+  try {
+    const profile = await membershipRepository.findProfileByEmail(String(email).trim().toLowerCase());
+    if (!profile?.id) return null;
+    const membership = await membershipRepository.findActiveMembership(profile.id, workspaceId);
+    if (!membership) return null;
+    const taken = await employeeRepository.findByUserIdInWorkspace(profile.id, workspaceId);
+    return taken ? null : profile.id;
+  } catch (err) {
+    console.error("[employeeService] Could not look up a login for", email, err.message);
+    return null;
+  }
+}
+
 async function createEmployee(workspaceId, payload) {
   const {
     employeeCode,
@@ -235,10 +256,11 @@ async function createEmployee(workspaceId, payload) {
   await assertManagerInWorkspace(reportingManagerId, workspaceId);
   await assertCodeAvailable(workspaceId, employeeCode);
   await assertEmailAvailable(workspaceId, email);
+  const linkedUserId = userId || (await findMemberUserIdByEmail(workspaceId, email));
 
   const employee = await employeeRepository.create({
     workspace_id: workspaceId,
-    user_id: userId || null,
+    user_id: linkedUserId || null,
     employee_code: employeeCode,
     full_name: fullName,
     email: email || null,
@@ -340,6 +362,12 @@ async function updateEmployee(id, workspaceId, payload) {
     ...(emergencyContactPhone !== undefined && { emergency_contact_phone: emergencyContactPhone || null }),
     ...(notes !== undefined && { notes: notes || null }),
   };
+
+  // Giving an unlinked record an email links the login it belongs to.
+  if (userId === undefined && email && !existing.user_id) {
+    const linkedUserId = await findMemberUserIdByEmail(workspaceId, email);
+    if (linkedUserId) updatePayload.user_id = linkedUserId;
+  }
 
   const updated = await employeeRepository.update(id, updatePayload);
 

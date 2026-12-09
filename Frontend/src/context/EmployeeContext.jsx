@@ -51,7 +51,7 @@ export const EmployeeProvider = ({ children }) => {
     }
     setListLoading(true);
     // Active employees for dropdown pickers
-    const { data, error } = await listEmployees({ status: 'active', pageSize: PICKER_PAGE_SIZE });
+    const { data, error } = await listEmployees({ employment_status: 'active', page_size: PICKER_PAGE_SIZE, sort_by: 'full_name', sort_order: 'asc' });
     if (!error && data?.items) {
       setActiveEmployees(data.items);
     } else {
@@ -90,7 +90,7 @@ export const EmployeeProvider = ({ children }) => {
       return undefined;
     }
     setListLoading(true);
-    listEmployees({ status: 'active', pageSize: PICKER_PAGE_SIZE }).then(({ data, error }) => {
+    listEmployees({ employment_status: 'active', page_size: PICKER_PAGE_SIZE, sort_by: 'full_name', sort_order: 'asc' }).then(({ data, error }) => {
       if (cancelled) return;
       setActiveEmployees(!error && data?.items ? data.items : []);
       setListLoading(false);
