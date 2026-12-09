@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import toast from 'react-hot-toast';
 import { useParams, useNavigate } from 'react-router-dom';
 import { User, Briefcase, Calendar, Hash, Building2, ChevronLeft, DollarSign, FileText, Clock, UploadCloud, Trash2, Download, Wallet, Phone, MapPin, AlertCircle, StickyNote } from 'lucide-react';
 import Card from '../components/ui/Card';
@@ -47,10 +48,7 @@ const EmployeeDetails = () => {
 
   const [payrollRecords, setPayrollRecords] = useState([]);
   const [payrollError, setPayrollError] = useState(null);
-  const [payrollForm, setPayrollForm] = useState({
-    payPeriodMonth: '', payPeriodYear: '', baseSalary: '', allowancesTotal: '',
-    bonusTotal: '', taxDeducted: '', otherDeductions: '', netSalary: '',
-  });
+  const [payrollForm, setPayrollForm] = useState(emptyPayrollForm);
   const [showPayrollForm, setShowPayrollForm] = useState(false);
   const [savingPayroll, setSavingPayroll] = useState(false);
   const [payrollWarnings, setPayrollWarnings] = useState([]);
@@ -179,24 +177,23 @@ const EmployeeDetails = () => {
       bonusTotal: payrollForm.bonusTotal ? Number(payrollForm.bonusTotal) : undefined,
       taxDeducted: payrollForm.taxDeducted ? Number(payrollForm.taxDeducted) : undefined,
       otherDeductions: payrollForm.otherDeductions ? Number(payrollForm.otherDeductions) : undefined,
-      netSalary: Number(payrollForm.netSalary),
+      netSalary: computeNetSalary(payrollForm),
     });
     setSavingPayroll(false);
 
     if (error) {
-      setPayrollError(error.message);
+      toast.error(error.message || 'Could not save the payroll record.');
       return;
     }
 
+    toast.success('Payroll record saved.');
+    setPayrollError(null);
     // Non-blocking warnings (PRD §18.2) — the record was still saved;
     // surface them but don't treat this as a failure.
     setPayrollWarnings(data?.warnings || []);
     setPayrollRecords((prev) => [data.record, ...prev]);
     setShowPayrollForm(false);
-    setPayrollForm({
-      payPeriodMonth: '', payPeriodYear: '', baseSalary: '', allowancesTotal: '',
-      bonusTotal: '', taxDeducted: '', otherDeductions: '', netSalary: '',
-    });
+    setPayrollForm(emptyPayrollForm());
   };
 
   const handlePayslipUpload = async (recordId, file) => {
@@ -529,8 +526,13 @@ const EmployeeDetails = () => {
                 <input type="number" step="0.01" min="0" placeholder="Bonus" value={payrollForm.bonusTotal} onChange={(e) => setPayrollForm({ ...payrollForm, bonusTotal: e.target.value })} className="text-sm rounded-lg bg-white/5 border border-white/10 p-2 text-slate-200" />
                 <input type="number" step="0.01" min="0" placeholder="Tax Deducted" value={payrollForm.taxDeducted} onChange={(e) => setPayrollForm({ ...payrollForm, taxDeducted: e.target.value })} className="text-sm rounded-lg bg-white/5 border border-white/10 p-2 text-slate-200" />
                 <input type="number" step="0.01" min="0" placeholder="Other Deductions" value={payrollForm.otherDeductions} onChange={(e) => setPayrollForm({ ...payrollForm, otherDeductions: e.target.value })} className="text-sm rounded-lg bg-white/5 border border-white/10 p-2 text-slate-200" />
-                <input required type="number" step="0.01" min="0" placeholder="Net Salary" value={payrollForm.netSalary} onChange={(e) => setPayrollForm({ ...payrollForm, netSalary: e.target.value })} className="text-sm rounded-lg bg-white/5 border border-white/10 p-2 text-slate-200" />
-                <button type="submit" disabled={savingPayroll} className="col-span-2 text-sm bg-teal-600 hover:bg-teal-500 disabled:opacity-50 text-white rounded-lg py-2 font-medium transition-colors">
+                <div className="col-span-2 flex items-center justify-between rounded-lg bg-white/5 border border-white/10 p-2 text-sm">
+                  <span className="text-slate-400">Net salary (base + allowances + bonus − tax − deductions)</span>
+                  <span className={`font-semibold ${computeNetSalary(payrollForm) < 0 ? 'text-rose-400' : 'text-white'}`}>
+                    {computeNetSalary(payrollForm).toLocaleString('en-IN', { style: 'currency', currency: 'INR' })}
+                  </span>
+                </div>
+                <button type="submit" disabled={savingPayroll || computeNetSalary(payrollForm) < 0} className="col-span-2 text-sm bg-teal-600 hover:bg-teal-500 disabled:opacity-50 text-white rounded-lg py-2 font-medium transition-colors">
                   {savingPayroll ? 'Saving…' : 'Save Payroll Record'}
                 </button>
               </form>
@@ -572,5 +574,22 @@ const EmployeeDetails = () => {
     </div>
   );
 };
+
+
+// A blank payroll form, defaulting to the current month.
+function emptyPayrollForm() {
+  const now = new Date();
+  return {
+    payPeriodMonth: String(now.getMonth() + 1), payPeriodYear: String(now.getFullYear()),
+    baseSalary: '', allowancesTotal: '', bonusTotal: '', taxDeducted: '', otherDeductions: '',
+  };
+}
+
+// Net pay, worked out from the other fields so it can't disagree with them.
+function computeNetSalary(form) {
+  const n = (v) => Number(v) || 0;
+  const net = n(form.baseSalary) + n(form.allowancesTotal) + n(form.bonusTotal) - n(form.taxDeducted) - n(form.otherDeductions);
+  return Math.round(net * 100) / 100;
+}
 
 export default EmployeeDetails;

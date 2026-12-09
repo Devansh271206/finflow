@@ -11,6 +11,7 @@ import LeaveCalendar from '../components/ui/LeaveCalendar';
 import { Select, SelectItem } from '../components/ui/Select';
 import { usePermissionContext } from '../context/PermissionContext';
 import { useDepartmentContext } from '../context/DepartmentContext';
+import { useEmployeeContext } from '../context/EmployeeContext';
 import { toLocalDateStr } from '../lib/dateUtils';
 import {
   listLeaveRequests,
@@ -36,6 +37,9 @@ const LeaveApprovals = () => {
   const canRead = can ? can('leave.read') : false;
 
   const { activeDepartments } = useDepartmentContext() || {};
+  // Your own requests are listed but can't be decided by you (the server refuses too).
+  const selfEmployeeId = useEmployeeContext()?.selfEmployee?.id || null;
+  const isOwnRequest = (req) => Boolean(selfEmployeeId) && (req.employee_id || req.employee?.id) === selfEmployeeId;
 
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -249,7 +253,10 @@ const LeaveApprovals = () => {
                     {STATUS_LABELS[req.status] || req.status}
                   </Badge>
 
-                  {canApprove && (
+                  {canApprove && isOwnRequest(req) && (
+                    <span className="text-xs text-slate-500">Your request: another approver decides</span>
+                  )}
+                  {canApprove && !isOwnRequest(req) && (
                     <>
                       <button
                         onClick={() => handleApprove(req.id)}

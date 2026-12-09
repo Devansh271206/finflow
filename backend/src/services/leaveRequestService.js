@@ -291,6 +291,18 @@ async function editLeaveRequest(
 }
 
 /**
+ * Nobody decides their own leave: approving or rejecting a request is
+ * refused when it belongs to the acting user (checked against the
+ * request's employee record, so it holds whatever the actor's role).
+ */
+async function assertNotOwnRequest(request, actorUserId) {
+  const employee = await employeeRepository.findById(request.employee_id);
+  if (employee?.user_id && employee.user_id === actorUserId) {
+    throw new ApiError(403, "You can't approve or reject your own leave. Another approver needs to decide it.");
+  }
+}
+
+/**
  * Department Lead first-stage approval (pending -> dept_approved) or
  * HR/Admin approval (pending or dept_approved -> approved). Balance is
  * consumed ONLY when the request reaches 'approved' — a dept_approved
@@ -309,6 +321,7 @@ async function approveLeaveRequest(id, workspaceId, actorUserId, { asFinalApprov
   if (!["pending", "dept_approved"].includes(request.status)) {
     throw new ApiError(400, `Cannot approve a request with status '${request.status}'`);
   }
+  await assertNotOwnRequest(request, actorUserId);
 
   let nextStatus;
   if (asFinalApprover) {
@@ -390,6 +403,7 @@ async function rejectLeaveRequest(id, workspaceId, actorUserId, reason, actorEmp
   if (!["pending", "dept_approved"].includes(request.status)) {
     throw new ApiError(400, `Cannot reject a request with status '${request.status}'`);
   }
+  await assertNotOwnRequest(request, actorUserId);
 
   const updated = await leaveRequestRepository.update(id, {
     status: "rejected",

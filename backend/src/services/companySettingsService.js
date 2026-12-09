@@ -24,6 +24,9 @@ const CACHE_MS = 30 * 1000;
 // cleared for a company as soon as its settings change.
 const cache = new Map();
 
+// The leave type the work policy's paid-leave days apply to (created at signup).
+const PAID_LEAVE_TYPE = "Paid Leave";
+
 function migrationMissing(error) {
   return /company_code|enabled_modules|dashboard_hidden_cards|settings/.test(error?.message || "") &&
     /column|schema cache/i.test(error?.message || "");
@@ -248,7 +251,53 @@ async function updateForWorkspace(workspaceId, userId, body = {}) {
     throw error;
   }
   forgetCompany(company.id);
+
+  const oldDays = company.settings?.leave_annual_days;
+  const newDays = data.settings?.leave_annual_days;
+  if (Number.isInteger(newDays) && newDays !== oldDays) {
+    await applyAnnualLeaveDays(company.id, newDays);
+  }
   return toResponse(data, userId);
+}
+
+/**
+ * The work policy's "paid leave days per year" is the Paid Leave type's
+ * yearly allowance. Changing it updates that leave type in the
+ * company's workspace(s), and this year's balances that still hold the
+ * old default. Balances HR adjusted by hand keep their value.
+ */
+async function applyAnnualLeaveDays(companyId, days) {
+  const { data: workspaces, error: wsError } = await supabaseAdmin
+    .from("workspaces")
+    .select("id")
+    .eq("company_id", companyId);
+  if (wsError) throw wsError;
+
+  for (const { id: workspaceId } of workspaces || []) {
+    const { data: types, error: typeError } = await supabaseAdmin
+      .from("leave_types")
+      .select("id, default_annual_days")
+      .eq("workspace_id", workspaceId)
+      .eq("name", PAID_LEAVE_TYPE);
+    if (typeError) throw typeError;
+
+    for (const type of types || []) {
+      const previous = Number(type.default_annual_days);
+      const { error: updateError } = await supabaseAdmin
+        .from("leave_types")
+        .update({ default_annual_days: days, updated_at: new Date().toISOString() })
+        .eq("id", type.id);
+      if (updateError) throw updateError;
+
+      const { error: balanceError } = await supabaseAdmin
+        .from("leave_balances")
+        .update({ allocated_days: days, updated_at: new Date().toISOString() })
+        .eq("leave_type_id", type.id)
+        .eq("policy_period", String(new Date().getFullYear()))
+        .eq("allocated_days", previous);
+      if (balanceError) throw balanceError;
+    }
+  }
 }
 
 module.exports = {
@@ -259,6 +308,7 @@ module.exports = {
   cleanSettings,
   getForWorkspace,
   updateForWorkspace,
+  applyAnnualLeaveDays,
   normaliseCode,
   validateCode,
   findCompanyByCode,

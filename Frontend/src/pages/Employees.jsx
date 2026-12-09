@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { Users, Search, Edit2, UserPlus, PowerOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Card from '../components/ui/Card';
@@ -266,9 +267,12 @@ const Employees = () => {
                     {(emp.full_name || '?').charAt(0)}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-white truncate">
+                    <Link
+                      to={`/employees/${emp.id}`}
+                      className="block text-sm font-semibold text-white truncate hover:text-[#10b981] transition-colors"
+                    >
                       {emp.full_name} <span className="text-slate-500 font-normal ml-1">#{emp.employee_code}</span>
-                    </p>
+                    </Link>
                     <p className="text-xs text-slate-500 truncate">
                       {emp.designation} • {emp.department || 'No Dept'}
                     </p>

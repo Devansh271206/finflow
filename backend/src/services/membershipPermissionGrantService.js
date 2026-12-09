@@ -44,8 +44,17 @@ function assertGrantablePermission(permissionKey) {
  * is scoped to one specific membership (one person's access within one
  * specific workspace), matching how role assignment already works here.
  */
+// Roles whose job includes everyone's pay: they hold salary access
+// without a separate grant. Other roles (e.g. a department lead) still
+// need one.
+const SALARY_ROLES = new Set(["admin", "hr"]);
+
 async function hasActiveGrant(membershipId, permissionKey) {
   if (!membershipId) return false;
+  if (permissionKey === PERMISSIONS.SALARY_READ_DEPARTMENT) {
+    const roleKey = await membershipRepository.findActiveRoleKey(membershipId);
+    if (SALARY_ROLES.has(roleKey)) return true;
+  }
   const grant = await membershipPermissionGrantRepository.findActiveGrant(
     membershipId,
     permissionKey

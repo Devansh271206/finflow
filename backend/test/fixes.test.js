@@ -422,3 +422,61 @@ test("vendor routes: /analytics and /subscriptions exist and come before /:id", 
     assert.ok(gets.indexOf(named) < byId, `${named} comes before /:id`);
   }
 });
+
+test("leave: nobody can approve or reject their own request", async () => {
+  const svc = require(src("services/leaveRequestService"));
+  const leaveRepo = require(src("repositories/leaveRequestRepository"));
+  const employeeRepo = require(src("repositories/employeeRepository"));
+  const realFind = leaveRepo.findByIdInWorkspace;
+  const realEmployee = employeeRepo.findById;
+  leaveRepo.findByIdInWorkspace = async () => ({ id: "lr1", status: "pending", employee_id: "e1" });
+  employeeRepo.findById = async () => ({ id: "e1", user_id: "u1" });
+  try {
+    await assert.rejects(
+      svc.approveLeaveRequest("lr1", "ws1", "u1", { asFinalApprover: true }),
+      (e) => e.statusCode === 403 && /own leave/.test(e.message)
+    );
+    await assert.rejects(svc.rejectLeaveRequest("lr1", "ws1", "u1", "no"), (e) => e.statusCode === 403);
+  } finally {
+    leaveRepo.findByIdInWorkspace = realFind;
+    employeeRepo.findById = realEmployee;
+  }
+});
+
+test("salary access: admin and HR hold it by role, a dept lead needs a grant", async () => {
+  const grants = require(src("services/membershipPermissionGrantService"));
+  const memberships = require(src("repositories/membershipRepository"));
+  const grantRepo = require(src("repositories/membershipPermissionGrantRepository"));
+  const realRole = memberships.findActiveRoleKey;
+  const realGrant = grantRepo.findActiveGrant;
+  const roles = { m_admin: "admin", m_hr: "hr", m_lead: "dept_lead" };
+  memberships.findActiveRoleKey = async (id) => roles[id] || null;
+  grantRepo.findActiveGrant = async () => null;
+  try {
+    assert.equal(await grants.hasActiveGrant("m_admin", "salary.read_department"), true);
+    assert.equal(await grants.hasActiveGrant("m_hr", "salary.read_department"), true);
+    assert.equal(await grants.hasActiveGrant("m_lead", "salary.read_department"), false);
+  } finally {
+    memberships.findActiveRoleKey = realRole;
+    grantRepo.findActiveGrant = realGrant;
+  }
+});
+
+test("invitations: only an admin can invite someone as an admin", async () => {
+  const svc = require(src("services/invitationService"));
+  const roleRepo = require(src("repositories/roleRepository"));
+  const memberships = require(src("repositories/membershipRepository"));
+  const realRoles = roleRepo.listRoles;
+  const realMembership = memberships.findActiveMembership;
+  roleRepo.listRoles = async () => [{ id: "r_admin", key: "admin" }];
+  memberships.findActiveMembership = async () => ({ roleKey: "hr" });
+  try {
+    await assert.rejects(
+      svc.createInvitation({ workspaceId: "ws1", email: "a@b.co", roleId: "r_admin", invitedBy: "u_hr" }),
+      (e) => e.statusCode === 403
+    );
+  } finally {
+    roleRepo.listRoles = realRoles;
+    memberships.findActiveMembership = realMembership;
+  }
+});

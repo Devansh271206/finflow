@@ -42,14 +42,22 @@ async function getOrCreateBalance(employeeId, leaveTypeId, policyPeriod = CURREN
   const leaveType = await leaveTypeRepository.findById(leaveTypeId);
   if (!leaveType) throw new ApiError(404, "Leave type not found");
 
-  return leaveBalanceRepository.create({
-    employee_id: employeeId,
-    leave_type_id: leaveTypeId,
-    policy_period: policyPeriod,
-    allocated_days: leaveType.default_annual_days,
-    used_days: 0,
-    carried_forward_days: 0,
-  });
+  try {
+    return await leaveBalanceRepository.create({
+      employee_id: employeeId,
+      leave_type_id: leaveTypeId,
+      policy_period: policyPeriod,
+      allocated_days: leaveType.default_annual_days,
+      used_days: 0,
+      carried_forward_days: 0,
+    });
+  } catch (err) {
+    // Another request created it a moment ago (unique employee/type/period).
+    if (err?.code === "23505") {
+      return leaveBalanceRepository.findByEmployeeAndType(employeeId, leaveTypeId, policyPeriod);
+    }
+    throw err;
+  }
 }
 
 /**
@@ -63,6 +71,13 @@ async function getOrCreateBalance(employeeId, leaveTypeId, policyPeriod = CURREN
 async function getEmployeeBalances(employeeId, workspaceId, { policyPeriod } = {}) {
   const employee = await employeeRepository.findByIdInWorkspace(employeeId, workspaceId);
   if (!employee) throw new ApiError(404, "Employee not found in this workspace");
+
+  // This year's balance exists for every active leave type from the
+  // start, not only after the first request.
+  if (!policyPeriod || String(policyPeriod) === CURRENT_POLICY_PERIOD) {
+    const types = await leaveTypeRepository.listByWorkspace(workspaceId, { activeOnly: true });
+    await Promise.all(types.map((type) => getOrCreateBalance(employeeId, type.id, CURRENT_POLICY_PERIOD)));
+  }
 
   const balances = await leaveBalanceRepository.findByEmployee(employeeId, { policyPeriod });
   return balances.map((balance) => ({

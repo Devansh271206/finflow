@@ -24,6 +24,9 @@ const ApiError = require("../utils/ApiError");
 
 const ADMIN_ROLE_KEY = "admin";
 const FINANCE_OPS_ROLE_KEY = "finance_ops";
+const HR_ROLE_KEY = "hr";
+// Roles that manage the team but can't touch Admin members or make admins.
+const TEAM_MANAGER_ROLE_KEYS = new Set([FINANCE_OPS_ROLE_KEY, HR_ROLE_KEY]);
 
 /**
  * Resolves the effective workspace + membership for a request.
@@ -127,11 +130,11 @@ async function assertNotHeadAdmin(existing, workspaceId) {
 
 function assertActorMayTargetMember(actorRoleKey, targetRoleKey) {
   if (actorRoleKey === ADMIN_ROLE_KEY) return;
-  if (actorRoleKey === FINANCE_OPS_ROLE_KEY && targetRoleKey !== ADMIN_ROLE_KEY) return;
+  if (TEAM_MANAGER_ROLE_KEYS.has(actorRoleKey) && targetRoleKey !== ADMIN_ROLE_KEY) return;
 
   throw new ApiError(
     403,
-    "Finance/Ops cannot manage Admin members. An Admin must make this change."
+    "Only an Admin can manage Admin members. An Admin must make this change."
   );
 }
 
@@ -141,11 +144,11 @@ function assertActorMayTargetMember(actorRoleKey, targetRoleKey) {
  */
 function assertActorMayAssignRole(actorRoleKey, newRoleKey) {
   if (actorRoleKey === ADMIN_ROLE_KEY) return;
-  if (actorRoleKey === FINANCE_OPS_ROLE_KEY && newRoleKey !== ADMIN_ROLE_KEY) return;
+  if (TEAM_MANAGER_ROLE_KEYS.has(actorRoleKey) && newRoleKey !== ADMIN_ROLE_KEY) return;
 
   throw new ApiError(
     403,
-    "Finance/Ops cannot assign the Admin role. An Admin must make this change."
+    "Only an Admin can assign the Admin role. An Admin must make this change."
   );
 }
 
