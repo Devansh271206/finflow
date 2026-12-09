@@ -60,37 +60,41 @@ export const EmployeeProvider = ({ children }) => {
     setListLoading(false);
   }, [activeWorkspaceId, canListEmployees]);
 
+  // Own record: once per user + workspace. Kept apart from the list below,
+  // which waits for permissions; together they refetched /employees/me
+  // every time the user or the permissions arrived (3 calls per load).
   useEffect(() => {
     let cancelled = false;
-
-    async function loadAll() {
-      if (!activeWorkspaceId) {
-        setSelfEmployee(null);
-        setActiveEmployees([]);
-        setSelfLoading(false);
-        return;
-      }
-      
-      setSelfLoading(true);
-      setListLoading(true);
-
-      const [selfRes, listRes] = await Promise.all([
-        getSelfEmployee(),
-        canListEmployees
-          ? listEmployees({ status: 'active', pageSize: PICKER_PAGE_SIZE })
-          : Promise.resolve({ data: { items: [] }, error: null }),
-      ]);
-
-      if (!cancelled) {
-        setSelfEmployee(!selfRes.error ? selfRes.data : null);
-        setActiveEmployees(!listRes.error && listRes.data?.items ? listRes.data.items : []);
-        setSelfLoading(false);
-        setListLoading(false);
-      }
+    if (!activeWorkspaceId || !userId) {
+      setSelfEmployee(null);
+      setSelfLoading(Boolean(activeWorkspaceId)); // still waiting for the user
+      return undefined;
     }
+    setSelfLoading(true);
+    getSelfEmployee().then(({ data, error }) => {
+      if (cancelled) return;
+      setSelfEmployee(!error ? data : null);
+      setSelfLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeWorkspaceId, userId]);
 
-    loadAll();
-
+  // Picker list: only once we know this user may read employees.
+  useEffect(() => {
+    let cancelled = false;
+    if (!activeWorkspaceId || !userId || !canListEmployees) {
+      setActiveEmployees([]);
+      setListLoading(false);
+      return undefined;
+    }
+    setListLoading(true);
+    listEmployees({ status: 'active', pageSize: PICKER_PAGE_SIZE }).then(({ data, error }) => {
+      if (cancelled) return;
+      setActiveEmployees(!error && data?.items ? data.items : []);
+      setListLoading(false);
+    });
     return () => {
       cancelled = true;
     };
