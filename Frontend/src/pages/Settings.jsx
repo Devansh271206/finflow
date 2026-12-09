@@ -1,23 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import {
-  Bell,
-  Globe,
-  Database,
-  Trash2,
-  Download,
-  Loader2
-} from 'lucide-react';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import { Select, SelectItem } from '../components/ui/Select';
 import toast from 'react-hot-toast';
 import { getProfileSettings, updateProfileSettings } from '../services/settingsService';
-import { getTransactions, deleteTransaction } from '../services/transactionService';
-import { getBudgets } from '../services/budgetService';
-import { getGoals, deleteGoal } from '../services/goalService';
-import { getBills, deleteBill } from '../services/billService';
-import { supabase } from '../lib/supabase';
 import NotificationPreferences from '../components/notifications/NotificationPreferences';
 
 export const Settings = () => {
@@ -25,8 +12,6 @@ export const Settings = () => {
   const [profileName, setProfileName] = useState('');
   const [profileEmail, setProfileEmail] = useState('');
   const [profileAvatar, setProfileAvatar] = useState('');
-  const [exporting, setExporting] = useState(false);
-  const [wiping, setWiping] = useState(false);
 
   useEffect(() => {
     async function loadProfile() {
@@ -71,83 +56,7 @@ export const Settings = () => {
   const handleProfileSave = async () => {
     const { error } = await updateProfileSettings({ name: profileName, email: profileEmail, avatar: profileAvatar });
     if (!error) {
-      toast.success('Profile updated in Supabase');
-    }
-  };
-
-  const handleExportData = async () => {
-    setExporting(true);
-    try {
-      const [txRes, budgetsRes, goalsRes, billsRes] = await Promise.all([
-        getTransactions(),
-        getBudgets(),
-        getGoals(),
-        getBills(),
-      ]);
-
-      const exportPayload = {
-        exportedAt: new Date().toISOString(),
-        transactions: txRes.data || [],
-        budgets: budgetsRes.data || [],
-        goals: goalsRes.data || [],
-        bills: billsRes.data || [],
-      };
-
-      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportPayload, null, 2));
-      const downloadAnchor = document.createElement('a');
-      downloadAnchor.setAttribute("href", dataStr);
-      downloadAnchor.setAttribute("download", "finflow_ledger_export.json");
-      document.body.appendChild(downloadAnchor);
-      downloadAnchor.click();
-      downloadAnchor.remove();
-      toast.success('Ledger exported successfully!');
-    } catch {
-      toast.error('Failed to export data.');
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  const handleWipeData = async () => {
-    const confirmed = window.confirm(
-      "Danger: This will permanently delete ALL of your transactions, budgets, goals, and bills from your FinFlow account. This cannot be undone. Continue?"
-    );
-    if (!confirmed) return;
-
-    setWiping(true);
-    try {
-      const {
-        data: { user },
-        error: authError,
-      } = await supabase.auth.getUser();
-
-      if (authError || !user) {
-        throw authError || new Error('Not authenticated.');
-      }
-
-      const [txRes, goalsRes, billsRes] = await Promise.all([
-        getTransactions(),
-        getGoals(),
-        getBills(),
-      ]);
-
-      await Promise.all([
-        ...((txRes.data || []).map((tx) => deleteTransaction(tx.id))),
-        ...((goalsRes.data || []).map((g) => deleteGoal(g.id))),
-        ...((billsRes.data || []).map((b) => deleteBill(b.id))),
-      ]);
-
-      // Budgets have no dedicated delete endpoint; remove directly, scoped to this user only
-      await supabase.from('budgets').delete().eq('user_id', user.id);
-
-      toast.success('All account data wiped. Reloading…');
-      setTimeout(() => {
-        window.location.reload();
-      }, 1200);
-    } catch {
-      toast.error('Failed to wipe data. Please try again.');
-    } finally {
-      setWiping(false);
+      toast.success('Profile saved');
     }
   };
 
@@ -155,32 +64,17 @@ export const Settings = () => {
     <div className="space-y-6 max-w-4xl mx-auto text-left">
       {/* Header */}
       <div>
-        <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">System Settings</h1>
-        <p className="text-sm text-slate-400 mt-1">Your display preferences, notifications and data.</p>
+        <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">Settings</h1>
+        <p className="text-sm text-slate-400 mt-1">Your profile, display preferences and notifications.</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Navigation Sidebar inside settings */}
-        <div className="space-y-2">
-          <button className="w-full text-left px-4 py-3 rounded-xl text-xs font-bold bg-[#10b981]/15 text-[#10b981] border border-[#10b981]/20 flex items-center gap-3">
-            <Globe size={15} /> Localization & Theme
-          </button>
-          <button className="w-full text-left px-4 py-3 rounded-xl text-xs font-bold text-slate-400 hover:text-white hover:bg-white/5 flex items-center gap-3 transition-colors">
-            <Bell size={15} /> Notifications System
-          </button>
-          <button className="w-full text-left px-4 py-3 rounded-xl text-xs font-bold text-slate-400 hover:text-white hover:bg-white/5 flex items-center gap-3 transition-colors">
-            <Database size={15} /> Database Controls
-          </button>
-        </div>
-
-        {/* Content Body */}
-        <div className="md:col-span-2 space-y-6">
+      <div className="space-y-6">
           {/* Main Setting Cards */}
           <Card hover={false} className="space-y-5">
             <div className="flex items-center justify-between">
               <div>
-                <h4 className="text-xs font-bold text-white">Profile Sync</h4>
-                <p className="text-[10px] text-slate-500 mt-0.5">Keep your profile details in sync with Supabase</p>
+                <h4 className="text-xs font-bold text-white">Profile</h4>
+                <p className="text-[10px] text-slate-500 mt-0.5">Your name and email as shown across FinFlow</p>
               </div>
               <Button variant="secondary" size="sm" onClick={handleProfileSave}>Save Profile</Button>
             </div>
@@ -260,32 +154,6 @@ export const Settings = () => {
             <NotificationPreferences />
           </Card>
 
-          {/* Backup database controls */}
-          <Card hover={false} className="space-y-4">
-            <h3 className="text-sm font-bold text-white border-b border-white/5 pb-3">Data Portability</h3>
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <h4 className="text-xs font-bold text-white">Export Account Data</h4>
-                <p className="text-[10px] text-slate-500 mt-0.5">Downloads all your transactions, budgets, goals, and bills as JSON</p>
-              </div>
-              <Button variant="secondary" size="sm" onClick={handleExportData} disabled={exporting}>
-                {exporting ? <Loader2 size={14} className="mr-1.5 animate-spin" /> : <Download size={14} className="mr-1.5" />}
-                {exporting ? 'Exporting…' : 'Export Data'}
-              </Button>
-            </div>
-
-            <div className="pt-4 border-t border-white/5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <h4 className="text-xs font-bold text-rose-400">Delete All Account Data</h4>
-                <p className="text-[10px] text-slate-500 mt-0.5">Permanently erase all transactions, budgets, goals, and bills from your account</p>
-              </div>
-              <Button variant="danger" size="sm" onClick={handleWipeData} disabled={wiping}>
-                {wiping ? <Loader2 size={14} className="mr-1.5 animate-spin" /> : <Trash2 size={14} className="mr-1.5" />}
-                {wiping ? 'Wiping…' : 'Wipe Account Data'}
-              </Button>
-            </div>
-          </Card>
-        </div>
       </div>
     </div>
   );

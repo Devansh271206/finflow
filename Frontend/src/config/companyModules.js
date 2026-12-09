@@ -3,7 +3,7 @@
  * ------------------------------------------------------------------
  * The head admin switches modules on/off and picks which cards each
  * role's dashboard shows (Company Settings). The module list mirrors
- * backend/src/utils/companyModules.js; the backend also refuses API
+ * backend/src/utils/companyModules.js, minus the retired "goals"; the backend also refuses API
  * calls for a module that is off, so hiding here is not the only guard.
  */
 
@@ -15,21 +15,17 @@ export const MODULES = [
   { key: 'payroll', label: 'Payroll', description: 'Payroll records and payslips', requires: ['employees'] },
   { key: 'leave', label: 'Leave', description: 'Leave requests, approvals and balances' },
   { key: 'calendar', label: 'Calendar', description: 'Holidays and the company calendar' },
-  { key: 'goals', label: 'Goals', description: 'Savings and financial goals' },
   { key: 'activity', label: 'Activity', description: 'Organization activity feed' },
 ];
 
 // Which module a page belongs to. Pages not listed are core (always on).
 export const PATH_MODULE = {
   '/budgets': 'budgets',
-  '/analytics': 'analytics',
   '/vendors': 'vendors',
   '/employees': 'employees',
   '/payroll': 'payroll',
-  '/leave-requests': 'leave',
-  '/leave-approvals': 'leave',
+  '/leave': 'leave',
   '/calendar': 'calendar',
-  '/goals': 'goals',
   '/activity': 'activity',
 };
 
@@ -41,7 +37,7 @@ export function moduleForPath(pathname) {
 // Preset module choices offered at signup.
 export const MODULE_PRESETS = [
   { key: 'all', label: 'Everything', modules: MODULES.map((m) => m.key) },
-  { key: 'finance', label: 'Finance only', modules: ['budgets', 'analytics', 'vendors', 'goals', 'activity'] },
+  { key: 'finance', label: 'Finance only', modules: ['budgets', 'analytics', 'vendors', 'activity'] },
   { key: 'people', label: 'People & HR', modules: ['employees', 'payroll', 'leave', 'calendar', 'activity'] },
 ];
 

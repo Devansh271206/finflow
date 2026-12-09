@@ -4,16 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import usePlatformAdmin from '../hooks/usePlatformAdmin';
 import {
-  LayoutDashboard,
-  ArrowLeftRight,
-  PieChart,
-  BarChart3,
-  Target,
-  FileText,
   Settings as SettingsIcon,
-  Building,
   PowerOff,
-  ShieldCheck,
   User,
   LogOut,
   ChevronLeft,
@@ -21,21 +13,13 @@ import {
   Menu,
   X,
   Search,
-  CalendarRange,
-  Activity as ActivityIcon,
   Plus,
   TrendingUp,
-  Building2,
-  Users,
-  Contact,
-  Truck,
-  Wallet,
-  CalendarDays,
-  IdCard
 } from 'lucide-react';
 import { usePermissionContext } from '../context/PermissionContext';
 import { useCompany } from '../context/companyHooks';
-import { PATH_MODULE, moduleForPath, MODULES } from '../config/companyModules';
+import { moduleForPath, MODULES } from '../config/companyModules';
+import { buildNavSections } from '../config/navigation';
 import CompanySwitcher from '../components/CompanySwitcher';
 import Modal from '../components/ui/Modal';
 import Input from '../components/ui/Input';
@@ -72,52 +56,12 @@ export const DashboardLayout = ({ children }) => {
   const [txStatus, setTxStatus] = useState('Completed');
   const [txDate, setTxDate] = useState(new Date().toISOString().split('T')[0]);
 
-  const allNavItems = [
-    { name: 'Overview', path: '/dashboard', icon: LayoutDashboard },
-    { name: 'My Portal', path: '/portal', icon: IdCard },
-    { name: 'Transactions', path: '/transactions', icon: ArrowLeftRight },
-    ...(can && can('budgets.read')
-      ? [{ name: 'Budgets', path: '/budgets', icon: PieChart }]
-      : []),
-    { name: 'Analytics', path: '/analytics', icon: BarChart3 },
-    { name: 'Goals (Legacy)', path: '/goals', icon: Target },
-    ...(can && can('departments.read')
-      ? [{ name: 'Departments', path: '/departments', icon: Building2 }]
-      : []),
-    ...(can && can('team.manage')
-      ? [{ name: 'Team', path: '/team', icon: Users }]
-      : []),
-    ...(can && can('employees.read')
-      ? [{ name: 'Employees', path: '/employees', icon: Contact }]
-      : []),
-    ...(can && can('vendors.read')
-      ? [{ name: 'Vendors', path: '/vendors', icon: Truck }]
-      : []),
-    ...(can && (can('payroll.read_aggregate') || can('payroll.manage'))
-      ? [{ name: 'Payroll', path: '/payroll', icon: Wallet }]
-      : []),
-    ...(can && (can('leave.read') || can('leave.manage'))
-      ? [{ name: 'Leave Requests', path: '/leave-requests', icon: CalendarDays }]
-      : []),
-    ...(can && can('leave.approve')
-      ? [{ name: 'Leave Approvals', path: '/leave-approvals', icon: CalendarDays }]
-      : []),
-    ...(can && can('holidays.read')
-      ? [{ name: 'Calendar', path: '/calendar', icon: CalendarRange }]
-      : []),
-    ...(can && can('activity.read')
-      ? [{ name: 'Activity', path: '/activity', icon: ActivityIcon }]
-      : []),
-    { name: 'Reports', path: '/reports', icon: FileText },
-    { name: 'Profile', path: '/profile', icon: User },
-    ...(isHeadAdmin || role?.key === 'admin'
-      ? [{ name: 'Company', path: '/company', icon: Building }]
-      : []),
-    { name: 'Settings', path: '/settings', icon: SettingsIcon },
-    ...(isPlatformAdmin ? [{ name: 'Super admin', path: '/platform', icon: ShieldCheck }] : []),
-  ];
-  // Hide pages whose module the company has switched off.
-  const navItems = allNavItems.filter((item) => isModuleOn(PATH_MODULE[item.path]));
+  const navSections = buildNavSections({
+    can: can || (() => false),
+    on: isModuleOn,
+    isAdmin: Boolean(isHeadAdmin || role?.key === 'admin'),
+    isPlatformAdmin,
+  });
   const offModule = moduleForPath(location.pathname);
   const pageModuleOff = Boolean(offModule) && !isModuleOn(offModule);
 
@@ -193,38 +137,48 @@ export const DashboardLayout = ({ children }) => {
           </button>
         </div>
 
-        {/* Navigation Items */}
-        <nav className="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto">
-          {navItems.map((item) => {
-            const isActive = location.pathname === item.path;
-            const Icon = item.icon;
-
-            return (
-              <NavLink
-                key={item.path}
-                to={item.path}
-                className={({ isActive }) => `
-                  relative flex items-center gap-4 px-4 py-3.5 rounded-xl text-sm font-semibold transition-all duration-200 group
-                  ${isActive 
-                    ? 'text-white bg-[#10b981]/10 border border-[#10b981]/20 shadow-[inset_0_0_12px_rgba(16,185,129,0.08)]' 
-                    : 'text-slate-400 hover:text-white hover:bg-white/[0.03]'
-                  }
-                `}
-              >
-                <div className="relative">
-                  <Icon size={20} className={isActive ? 'text-[#10b981]' : 'text-slate-400 group-hover:text-white'} />
-                  {isActive && (
-                    <span className="absolute -left-4 top-1/2 -translate-y-1/2 w-1.5 h-6 bg-[#10b981] rounded-r-full shadow-[0_0_10px_rgba(16,185,129,0.5)]" />
-                  )}
-                </div>
-                {!isSidebarCollapsed && (
-                  <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                    {item.name}
-                  </motion.span>
-                )}
-              </NavLink>
-            );
-          })}
+        {/* Navigation: grouped into sections */}
+        <nav className="flex-1 px-4 py-5 overflow-y-auto">
+          {navSections.map((section, i) => (
+            <div key={section.title} className={i ? 'mt-5' : ''}>
+              {isSidebarCollapsed ? (
+                i > 0 && <div className="mx-3 mb-3 h-px bg-white/5" />
+              ) : (
+                <p className="px-4 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-600">{section.title}</p>
+              )}
+              <div className="space-y-1">
+                {section.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.path}
+                      to={item.path}
+                      title={isSidebarCollapsed ? item.name : undefined}
+                      className={({ isActive }) => `
+                        relative flex items-center gap-4 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 group
+                        ${isActive
+                          ? 'text-white bg-[#10b981]/10 border border-[#10b981]/20 shadow-[inset_0_0_12px_rgba(16,185,129,0.08)]'
+                          : 'text-slate-400 hover:text-white hover:bg-white/[0.03] border border-transparent'
+                        }
+                      `}
+                    >
+                      {({ isActive }) => (
+                        <>
+                          <div className="relative">
+                            <Icon size={19} className={isActive ? 'text-[#10b981]' : 'text-slate-400 group-hover:text-white'} />
+                            {isActive && (
+                              <span className="absolute -left-4 top-1/2 -translate-y-1/2 w-1.5 h-6 bg-[#10b981] rounded-r-full shadow-[0_0_10px_rgba(16,185,129,0.5)]" />
+                            )}
+                          </div>
+                          {!isSidebarCollapsed && <span>{item.name}</span>}
+                        </>
+                      )}
+                    </NavLink>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
         {/* User profile footer */}
@@ -289,29 +243,38 @@ export const DashboardLayout = ({ children }) => {
                 </button>
               </div>
 
-              <nav className="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto">
-                {navItems.map((item) => {
-                  const isActive = location.pathname === item.path;
-                  const Icon = item.icon;
-
-                  return (
-                    <NavLink
-                      key={item.path}
-                      to={item.path}
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className={({ isActive }) => `
-                        flex items-center gap-4 px-4 py-3.5 rounded-xl text-sm font-semibold transition-all duration-200
-                        ${isActive 
-                          ? 'text-white bg-[#10b981]/10 border border-[#10b981]/20' 
-                          : 'text-slate-400 hover:text-white hover:bg-white/[0.03]'
-                        }
-                      `}
-                    >
-                      <Icon size={20} className={isActive ? 'text-[#10b981]' : 'text-slate-400'} />
-                      <span>{item.name}</span>
-                    </NavLink>
-                  );
-                })}
+              <nav className="flex-1 px-4 py-5 overflow-y-auto">
+                {navSections.map((section, i) => (
+                  <div key={section.title} className={i ? 'mt-5' : ''}>
+                    <p className="px-4 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-600">{section.title}</p>
+                    <div className="space-y-1">
+                      {section.items.map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <NavLink
+                            key={item.path}
+                            to={item.path}
+                            onClick={() => setIsMobileMenuOpen(false)}
+                            className={({ isActive }) => `
+                              flex items-center gap-4 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200
+                              ${isActive
+                                ? 'text-white bg-[#10b981]/10 border border-[#10b981]/20'
+                                : 'text-slate-400 hover:text-white hover:bg-white/[0.03] border border-transparent'
+                              }
+                            `}
+                          >
+                            {({ isActive }) => (
+                              <>
+                                <Icon size={19} className={isActive ? 'text-[#10b981]' : 'text-slate-400'} />
+                                <span>{item.name}</span>
+                              </>
+                            )}
+                          </NavLink>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
               </nav>
 
               <div className="p-6 border-t border-white/5 bg-black/20 flex items-center justify-between">

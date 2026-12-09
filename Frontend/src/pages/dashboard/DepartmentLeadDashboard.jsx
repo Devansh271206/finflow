@@ -22,9 +22,9 @@ function formatDate(dateStr) {
 }
 
 const QUICK_ACTIONS = [
-  { label: 'Approve Leave', path: '/leave-approvals', icon: CalendarDays, variant: 'primary' },
-  { label: 'My Team', path: '/team', icon: Users },
-  { label: 'Department Employees', path: '/employees', icon: Briefcase },
+  { label: 'Approve Leave', path: '/leave?tab=approvals', icon: CalendarDays, variant: 'primary' },
+  { label: 'My Team', path: '/people?tab=access', icon: Users },
+  { label: 'Department Employees', path: '/people?tab=employees', icon: Briefcase },
   { label: 'Budgets', path: '/budgets', icon: Wallet },
 ];
 
