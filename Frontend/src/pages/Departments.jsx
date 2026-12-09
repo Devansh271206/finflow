@@ -232,7 +232,7 @@ const Departments = () => {
           <p className="text-sm text-slate-400 mt-1">
             {canManage
               ? 'Manage the departments your team\'s spend is organized under.'
-              : 'Departments your workspace is organized under.'}
+              : 'Departments your company is organized under.'}
           </p>
         </div>
         {canManage && (

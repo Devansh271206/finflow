@@ -156,7 +156,7 @@ export const Settings = () => {
       {/* Header */}
       <div>
         <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">System Settings</h1>
-        <p className="text-sm text-slate-400 mt-1">Configure workspace defaults, language structures, and backups.</p>
+        <p className="text-sm text-slate-400 mt-1">Your display preferences, notifications and data.</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

@@ -132,11 +132,8 @@ export default function InviteJoin() {
               <div>
                 <p className="text-sm text-slate-400">You've been invited to join</p>
                 <p className="text-xl font-black text-white mt-1">
-                  {invite.workspace?.name || 'a workspace'}
+                  {invite.workspace?.companyName || invite.workspace?.name || 'a company'}
                 </p>
-                {invite.workspace?.companyName && (
-                  <p className="text-xs text-slate-500 mt-0.5">{invite.workspace.companyName}</p>
-                )}
                 {invite.role?.name && (
                   <p className="text-xs text-slate-500 mt-2">Invited as {invite.role.name}</p>
                 )}
@@ -182,7 +179,7 @@ export default function InviteJoin() {
 
           {status === 'accepting' && (
             <div className="py-8">
-              <p className="text-sm text-slate-400">Joining workspace…</p>
+              <p className="text-sm text-slate-400">Joining the company…</p>
             </div>
           )}
 
@@ -193,7 +190,7 @@ export default function InviteJoin() {
               </div>
               <p className="text-base font-semibold text-white">You're in!</p>
               <p className="text-sm text-slate-400">
-                You've joined {result?.workspace?.name || invite?.workspace?.name || 'the workspace'}.
+                You've joined {invite?.workspace?.companyName || result?.workspace?.name || invite?.workspace?.name || 'the company'}.
               </p>
               <Button variant="primary" size="sm" className="w-full justify-center" onClick={() => navigate('/dashboard')}>
                 Go to Dashboard

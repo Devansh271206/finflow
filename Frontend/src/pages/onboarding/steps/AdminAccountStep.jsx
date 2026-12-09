@@ -63,7 +63,7 @@ export default function AdminAccountStep({ value, onChange, errors = {} }) {
       />
 
       <p className="text-xs text-slate-500">
-        This account will be created as the Organization Admin for your new workspace.
+        This account will be created as the Organization Admin for your new company.
       </p>
     </div>
   );

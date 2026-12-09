@@ -36,7 +36,7 @@ import {
 import { usePermissionContext } from '../context/PermissionContext';
 import { useCompany } from '../context/companyHooks';
 import { PATH_MODULE, moduleForPath, MODULES } from '../config/companyModules';
-import WorkspaceSwitcher from '../components/WorkspaceSwitcher';
+import CompanySwitcher from '../components/CompanySwitcher';
 import Modal from '../components/ui/Modal';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
@@ -367,8 +367,8 @@ export const DashboardLayout = ({ children }) => {
 
           {/* Right: Quick actions, notifications, profile */}
           <div className="flex items-center gap-3">
-            {/* Workspace Switcher */}
-            <WorkspaceSwitcher />
+            {/* Company switcher: only shown to people in more than one company */}
+            <CompanySwitcher />
 
             {/* Quick Add Button */}
             <Button
