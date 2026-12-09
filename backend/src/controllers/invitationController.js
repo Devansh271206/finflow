@@ -28,7 +28,7 @@ const createInvitation = asyncHandler(async (req, res) => {
   if (!email) throw new ApiError(400, "email is required");
   if (!role_id) throw new ApiError(400, "role_id is required");
 
-  const { invitation, emailSent } = await invitationService.createInvitation({
+  const { invitation, emailSent, inviteUrl } = await invitationService.createInvitation({
     workspaceId: req.workspace.id,
     email,
     roleId: role_id,
@@ -42,9 +42,11 @@ const createInvitation = asyncHandler(async (req, res) => {
     statusCode: emailSent ? 201 : 202,
     message: emailSent
       ? `Invitation sent to ${invitation.email}.`
-      : `Invitation created for ${invitation.email}.`,
+      : `Invitation created for ${invitation.email}, but no email was sent. Share the invite link with them.`,
     data: {
       id: invitation.id,
+      email_sent: emailSent,
+      invite_url: inviteUrl,
       email: invitation.email,
       role: invitation.roles,
       workspace: { id: invitation.workspace_id },

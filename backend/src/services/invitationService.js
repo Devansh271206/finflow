@@ -82,6 +82,13 @@ async function createInvitation({ workspaceId, email, roleId, departmentId, deta
   if (!normalisedEmail) throw new ApiError(400, "email is required");
 
   const targetRole = await validateInviteTargets({ workspaceId, roleId, departmentId });
+  // Only an admin can bring someone in as an admin.
+  if (targetRole.key === "admin") {
+    const inviter = await membershipRepository.findActiveMembership(invitedBy, workspaceId);
+    if (inviter?.roleKey !== "admin") {
+      throw new ApiError(403, "Only an Admin can invite someone as an Admin.");
+    }
+  }
   // Who fills in the new member's details (company default unless HR picked).
   const { resolveDetailsBy } = require("./joinService");
   const detailsOwner = await resolveDetailsBy(workspaceId, detailsBy);
@@ -148,15 +155,26 @@ async function createInvitation({ workspaceId, email, roleId, departmentId, deta
 
   const inviterName = await getInviterName(invitedBy);
   const workspace = invitation.workspaces || {};
-  const result = await emailService.sendEmployeeInvitation({
-    to: normalisedEmail,
-    inviteUrl,
-    organizationName: workspace.companies?.name || workspace.name || null,
-    workspaceName: workspace.name || null,
-    inviterName,
-  });
+  // The invitation is saved either way. If no email could be sent (no
+  // provider set up, or the provider refused), the inviter gets the link
+  // to pass on themselves. It still only works for the invited address.
+  let emailSent = false;
+  let emailError = null;
+  try {
+    const result = await emailService.sendEmployeeInvitation({
+      to: normalisedEmail,
+      inviteUrl,
+      organizationName: workspace.companies?.name || workspace.name || null,
+      workspaceName: null,
+      inviterName,
+    });
+    emailSent = Boolean(result.emailSent);
+  } catch (err) {
+    emailError = err.message;
+    console.error("[invitationService] Invitation email not sent:", err.message);
+  }
 
-  return { invitation, emailSent: result.emailSent };
+  return { invitation, emailSent, emailError, inviteUrl: emailSent ? null : inviteUrl };
 }
 
 /**

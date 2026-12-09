@@ -183,6 +183,17 @@ async function listByWorkspaceDetailed(workspaceId, filters = {}) {
  * callers (service guards, controller responses) have role/status/
  * workspace_id available without a second query.
  */
+// Role key ("admin", "hr", ...) of an active membership, or null.
+async function findActiveRoleKey(membershipId) {
+  const { data, error } = await supabaseAdmin
+    .from("memberships")
+    .select("status, roles:role_id ( key )")
+    .eq("id", membershipId)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.status === "active" ? data.roles?.key || null : null;
+}
+
 async function findByIdInWorkspace(id, workspaceId) {
   const { data, error } = await supabaseAdmin
     .from("memberships")
@@ -276,6 +287,7 @@ async function findProfileByEmail(email) {
 }
 
 module.exports = {
+  findActiveRoleKey,
   findActiveMembership,
   findFirstActiveMembership,
   create,

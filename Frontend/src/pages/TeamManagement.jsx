@@ -65,6 +65,8 @@ const TeamManagement = () => {
   const [addDeptId, setAddDeptId] = useState('');
   const [addingMember, setAddingMember] = useState(false);
   const [inviteMode, setInviteMode] = useState(false);
+  // Set when an invitation was saved but no email went out: the link to pass on.
+  const [inviteLink, setInviteLink] = useState(null);
 
   const refreshMembers = useCallback(async () => {
     setLoading(true);
@@ -184,7 +186,7 @@ const TeamManagement = () => {
     if (!addEmail.trim() || !addRoleId) return;
 
     setAddingMember(true);
-    const { error } = inviteMode
+    const { data, error } = inviteMode
       ? await createInvitation({
           email: addEmail.trim(),
           roleId: addRoleId,
@@ -203,9 +205,13 @@ const TeamManagement = () => {
       return;
     }
 
-    toast.success(inviteMode ? 'Invitation sent to their email.' : 'Member added to the company.');
     setAddModalOpen(false);
     refreshMembers();
+    if (inviteMode && data?.email_sent === false && data?.invite_url) {
+      setInviteLink({ email: data.email, url: data.invite_url });
+      return;
+    }
+    toast.success(inviteMode ? 'Invitation sent to their email.' : 'Member added to the company.');
   };
 
   const handleRemove = async (member) => {
@@ -502,6 +508,36 @@ const TeamManagement = () => {
             {inviteMode ? 'Send Invitation' : 'Add to company'}
           </Button>
         </form>
+      </Modal>
+
+      <Modal isOpen={!!inviteLink} onClose={() => setInviteLink(null)} title="Share the invite link">
+        <div className="space-y-4">
+          <p className="text-sm text-slate-300">
+            The invitation for <strong className="text-white">{inviteLink?.email}</strong> is saved, but no email
+            was sent because email isn't set up for this site. Send them this link yourself. It only works for
+            that email address and expires in 7 days.
+          </p>
+          <input
+            readOnly
+            aria-label="Invite link"
+            value={inviteLink?.url || ''}
+            onFocus={(e) => e.target.select()}
+            className="w-full text-xs rounded-lg bg-white/5 border border-white/10 p-2 text-slate-200"
+          />
+          <Button
+            className="w-full justify-center"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(inviteLink?.url || '');
+                toast.success('Invite link copied.');
+              } catch {
+                toast.error('Could not copy. Select the link and copy it.');
+              }
+            }}
+          >
+            Copy link
+          </Button>
+        </div>
       </Modal>
     </div>
   );
