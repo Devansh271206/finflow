@@ -7,14 +7,17 @@ import { PEOPLE_TABS, allowedTabs } from '../config/navigation';
 const Employees = lazy(() => import('./Employees'));
 const Departments = lazy(() => import('./Departments'));
 const TeamManagement = lazy(() => import('./TeamManagement'));
+const HRLetters = lazy(() => import('./HRLetters'));
 
 const RENDER = {
   employees: () => <Employees />,
   departments: () => <Departments />,
   access: () => <TeamManagement />,
+  letters: () => <HRLetters />,
 };
 
-// People: employee records, departments, and who can log in with which role.
+// People: employee records, departments, who can log in with which role,
+// and HR letters (offer, appointment, experience, ...).
 export default function People() {
   const can = usePermissionContext()?.can || (() => false);
   const { isModuleOn } = useCompany();

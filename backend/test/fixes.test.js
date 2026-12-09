@@ -480,3 +480,11 @@ test("invitations: only an admin can invite someone as an admin", async () => {
     memberships.findActiveMembership = realMembership;
   }
 });
+
+test("employee documents accept the HR letter types the Letters page saves", () => {
+  const { VALID_DOCUMENT_TYPES } = require(src("services/employeeDocumentService"));
+  for (const type of ["offer_letter", "appointment_letter", "salary_certificate", "employment_letter",
+    "salary_revision_letter", "experience_letter", "relieving_letter"]) {
+    assert.ok(VALID_DOCUMENT_TYPES.includes(type), type);
+  }
+});

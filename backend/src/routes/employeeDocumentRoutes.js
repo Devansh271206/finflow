@@ -9,6 +9,7 @@ const { upload } = require("../utils/upload");
 const asyncHandler = require("../utils/asyncHandler");
 const ApiError = require("../utils/ApiError");
 const employeeRepository = require("../repositories/employeeRepository");
+const { VALID_DOCUMENT_TYPES } = require("../services/employeeDocumentService");
 const {
   listDocuments,
   uploadDocument,
@@ -69,8 +70,8 @@ router.post(
     body("documentType")
       .trim()
       .notEmpty()
-      .isIn(["offer_letter", "id_proof", "contract", "certification", "other"])
-      .withMessage("documentType must be one of: offer_letter, id_proof, contract, certification, other"),
+      .isIn(VALID_DOCUMENT_TYPES)
+      .withMessage(`documentType must be one of: ${VALID_DOCUMENT_TYPES.join(", ")}`),
   ],
   validateRequest,
   uploadDocument

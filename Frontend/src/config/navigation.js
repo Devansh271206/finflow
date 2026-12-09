@@ -41,6 +41,7 @@ export const PEOPLE_TABS = [
   { key: 'employees', label: 'Employees', allowed: (can, on) => can('employees.read') && on('employees') },
   { key: 'departments', label: 'Departments', allowed: (can) => can('departments.read') },
   { key: 'access', label: 'Logins & roles', allowed: (can) => can('team.manage') },
+  { key: 'letters', label: 'Letters', allowed: (can, on) => can('employees.manage') && on('employees') },
 ];
 
 export const LEAVE_TABS = [
