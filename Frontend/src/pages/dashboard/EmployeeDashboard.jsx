@@ -23,7 +23,7 @@ function formatDate(dateStr) {
 }
 
 const QUICK_ACTIONS = [
-  { label: 'Apply for Leave', path: '/leave-requests', icon: Plus, variant: 'primary' },
+  { label: 'Apply for Leave', path: '/leave', icon: Plus, variant: 'primary' },
   { label: 'Submit Expense', path: '/transactions', icon: Wallet },
   { label: 'View Payslips', path: '/payroll', icon: FileText },
   { label: 'My Profile', path: '/profile', icon: User },

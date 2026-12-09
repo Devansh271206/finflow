@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Users, Building2, UsersRound, UserCheck, Receipt, TrendingUp, Landmark, ClipboardCheck, CalendarDays, Truck, FileBarChart } from 'lucide-react';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
@@ -7,7 +7,8 @@ import EmptyState from '../../components/ui/EmptyState';
 import KpiGrid from '../../components/dashboard/KpiGrid';
 import QuickActions from '../../components/dashboard/QuickActions';
 import RecentActivity from '../../components/dashboard/RecentActivity';
-import { useDashboardCards } from '../../context/companyHooks';
+import GetStarted from '../../components/dashboard/GetStarted';
+import { useCompany, useDashboardCards } from '../../context/companyHooks';
 
 const LEAVE_STATUS_VARIANT = {
   pending: 'warning',
@@ -28,8 +29,8 @@ function formatDate(dateStr) {
 
 const QUICK_ACTIONS = [
   { label: 'Reports', path: '/reports', icon: FileBarChart, variant: 'primary' },
-  { label: 'Employees', path: '/employees', icon: Users },
-  { label: 'Departments', path: '/departments', icon: Building2 },
+  { label: 'Employees', path: '/people?tab=employees', icon: Users },
+  { label: 'Departments', path: '/people?tab=departments', icon: Building2 },
   { label: 'Budgets', path: '/budgets', icon: TrendingUp },
 ];
 
@@ -44,6 +45,15 @@ const QUICK_ACTIONS = [
  */
 export default function ExecutiveDashboard({ data, loading }) {
   const show = useDashboardCards('executive');
+  const { company, isModuleOn } = useCompany();
+  const dismissKey = `finflow_setup_hidden_${company?.id || 'none'}`;
+  const [setupHidden, setSetupHidden] = useState(() => {
+    try {
+      return localStorage.getItem(dismissKey) === '1';
+    } catch {
+      return false;
+    }
+  });
   if (loading || !data) {
     return (
       <div className="space-y-6">
@@ -63,6 +73,44 @@ export default function ExecutiveDashboard({ data, loading }) {
     vendorSummary = { totalVendors: 0, activeVendors: 0, renewalRisks: [] },
     recentActivity = [],
   } = data;
+
+  // Setup checklist for a new company (steps for modules that are off are skipped).
+  const setupSteps = [
+    {
+      key: 'people',
+      label: 'Add your team',
+      hint: 'Invite people to log in, or add their employee records.',
+      path: '/people?tab=access',
+      done: organizationOverview.totalEmployees > 1,
+    },
+    {
+      key: 'budget',
+      label: 'Set a budget',
+      hint: 'Put a monthly limit on a category or department.',
+      path: '/budgets',
+      done: budgetUtilization.totalLimit > 0,
+      module: 'budgets',
+    },
+    {
+      key: 'vendor',
+      label: 'Add a vendor',
+      hint: 'Track the suppliers and subscriptions you pay.',
+      path: '/vendors',
+      done: vendorSummary.totalVendors > 0,
+      module: 'vendors',
+    },
+  ].filter((step) => !step.module || isModuleOn(step.module));
+  const showSetup = !setupHidden && setupSteps.some((step) => !step.done);
+  const hideSetup = () => {
+    setSetupHidden(true);
+    try {
+      localStorage.setItem(dismissKey, '1');
+    } catch {
+      // storage unavailable: hidden for this visit only
+    }
+  };
+  // While setting up, skip sections that would only say "nothing here yet".
+  const quiet = (isEmpty) => showSetup && isEmpty;
 
   const overviewKpis = [
     {
@@ -132,6 +180,8 @@ export default function ExecutiveDashboard({ data, loading }) {
 
   return (
     <div className="space-y-6">
+      {showSetup && <GetStarted steps={setupSteps} onDismiss={hideSetup} />}
+
       {show('organization_overview') && (
       <div>
         <h3 className="text-sm font-semibold text-slate-300 mb-3">Organization Overview</h3>
@@ -148,7 +198,7 @@ export default function ExecutiveDashboard({ data, loading }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Leave Summary */}
-        {show('leave_summary') && (
+        {show('leave_summary') && !quiet(leaveSummary.recent.length === 0) && (
         <Card>
           <h3 className="text-sm font-semibold text-slate-300 mb-2">Leave Summary</h3>
           {leaveSummary.recent.length === 0 ? (
@@ -180,7 +230,7 @@ export default function ExecutiveDashboard({ data, loading }) {
         )}
 
         {/* Vendor Summary */}
-        {show('vendor_summary') && (
+        {show('vendor_summary') && !quiet(vendorSummary.totalVendors === 0) && (
         <Card>
           <h3 className="text-sm font-semibold text-slate-300 mb-2">Vendor Summary</h3>
           <div className="flex items-center gap-6 mb-3">
@@ -218,7 +268,7 @@ export default function ExecutiveDashboard({ data, loading }) {
         )}
       </div>
 
-      {show('recent_activity') && (
+      {show('recent_activity') && !quiet(recentActivity.length === 0) && (
       <RecentActivity items={recentActivity} />
       )}
 

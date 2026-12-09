@@ -23,9 +23,9 @@ function formatDate(dateStr) {
 
 const QUICK_ACTIONS = [
   { label: 'Add Employee', path: '/employees/new', icon: UserPlus, variant: 'primary' },
-  { label: 'Approve Leave', path: '/leave-approvals', icon: CalendarDays },
-  { label: 'All Employees', path: '/employees', icon: Users },
-  { label: 'Departments', path: '/departments', icon: UserCheck },
+  { label: 'Approve Leave', path: '/leave?tab=approvals', icon: CalendarDays },
+  { label: 'All Employees', path: '/people?tab=employees', icon: Users },
+  { label: 'Departments', path: '/people?tab=departments', icon: UserCheck },
 ];
 
 /**

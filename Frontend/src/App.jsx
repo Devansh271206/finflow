@@ -10,6 +10,7 @@ import DashboardLayout from './layouts/DashboardLayout';
 import { CompanyProvider } from './context/CompanyContext';
 import CompanyGate from './components/auth/CompanyGate';
 import PlatformProtectedRoute from './components/auth/PlatformProtectedRoute';
+import { MOVED_PAGES } from './config/navigation';
 
 // Pages: each one is its own download (React.lazy), so the first visit
 // doesn't fetch the code for all 30+ pages. Login stays in the main bundle.
@@ -34,24 +35,19 @@ const Welcome = page(() => import('./pages/Welcome'));
 const Dashboard = page(() => import('./pages/Dashboard'));
 const Transactions = page(() => import('./pages/Transactions'));
 const Budgets = page(() => import('./pages/Budgets'));
-const Analytics = page(() => import('./pages/Analytics'));
-const Goals = page(() => import('./pages/Goals'));
 const Profile = page(() => import('./pages/Profile'));
 const Settings = page(() => import('./pages/Settings'));
 const CompanySettings = page(() => import('./pages/CompanySettings'));
-const Departments = page(() => import('./pages/Departments'));
-const TeamManagement = page(() => import('./pages/TeamManagement'));
-const Employees = page(() => import('./pages/Employees'));
+const People = page(() => import('./pages/People'));
+const Leave = page(() => import('./pages/Leave'));
+const ReportsCenter = page(() => import('./pages/reports/ReportsCenter'));
 const EmployeeDetails = page(() => import('./pages/EmployeeDetails'));
 const EmployeePortal = page(() => import('./pages/portal/EmployeePortal'));
 const Vendors = page(() => import('./pages/Vendors'));
 const Payroll = page(() => import('./pages/Payroll'));
-const LeaveRequests = page(() => import('./pages/LeaveRequests'));
-const LeaveApprovals = page(() => import('./pages/LeaveApprovals'));
 const Calendar = page(() => import('./pages/Calendar'));
 const NotificationCenter = page(() => import('./pages/NotificationCenter'));
 const ActivityFeed = page(() => import('./pages/ActivityFeed'));
-const ReportsHub = page(() => import('./pages/reports/ReportsHub'));
 const ReportViewer = page(() => import('./pages/reports/ReportViewer'));
 const PlatformDashboard = page(() => import('./pages/platform/PlatformDashboard'));
 const Organizations = page(() => import('./pages/platform/Organizations'));
@@ -161,31 +157,20 @@ const AnimatedRoutes = () => {
             <PageTransition><Budgets /></PageTransition>
           </ProtectedRoute>
         } />
-        <Route path="/analytics" element={
+        <Route path="/people" element={
           <ProtectedRoute>
-            <PageTransition><Analytics /></PageTransition>
+            <PageTransition><People /></PageTransition>
           </ProtectedRoute>
         } />
-        <Route path="/goals" element={
+        <Route path="/leave" element={
           <ProtectedRoute>
-            <PageTransition><Goals /></PageTransition>
+            <PageTransition><Leave /></PageTransition>
           </ProtectedRoute>
         } />
-        <Route path="/departments" element={
-          <ProtectedRoute>
-            <PageTransition><Departments /></PageTransition>
-          </ProtectedRoute>
-        } />
-        <Route path="/team" element={
-          <ProtectedRoute>
-            <PageTransition><TeamManagement /></PageTransition>
-          </ProtectedRoute>
-        } />
-        <Route path="/employees" element={
-          <ProtectedRoute>
-            <PageTransition><Employees /></PageTransition>
-          </ProtectedRoute>
-        } />
+        {/* Pages that moved into a tab: old links still land in the right place. */}
+        {Object.entries(MOVED_PAGES).map(([from, to]) => (
+          <Route key={from} path={from} element={<Navigate to={to} replace />} />
+        ))}
         <Route path="/employees/:id" element={
           <ProtectedRoute>
             <PageTransition><EmployeeDetails /></PageTransition>
@@ -206,16 +191,6 @@ const AnimatedRoutes = () => {
             <PageTransition><Payroll /></PageTransition>
           </ProtectedRoute>
         } />
-        <Route path="/leave-requests" element={
-          <ProtectedRoute>
-            <PageTransition><LeaveRequests /></PageTransition>
-          </ProtectedRoute>
-        } />
-        <Route path="/leave-approvals" element={
-          <ProtectedRoute>
-            <PageTransition><LeaveApprovals /></PageTransition>
-          </ProtectedRoute>
-        } />
         <Route path="/calendar" element={
           <ProtectedRoute>
             <PageTransition><Calendar /></PageTransition>
@@ -233,7 +208,7 @@ const AnimatedRoutes = () => {
         } />
         <Route path="/reports" element={
           <ProtectedRoute>
-            <PageTransition><ReportsHub /></PageTransition>
+            <PageTransition><ReportsCenter /></PageTransition>
           </ProtectedRoute>
         } />
         <Route path="/reports/:reportId" element={
