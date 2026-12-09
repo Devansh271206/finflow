@@ -1,4 +1,4 @@
-import React, { Component } from 'react';
+import React, { Component, Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AppProvider, useApp } from './context/AppContext';
@@ -7,46 +7,57 @@ import { PermissionProvider } from './context/PermissionContext';
 import { DepartmentProvider } from './context/DepartmentContext';
 import { EmployeeProvider } from './context/EmployeeContext';
 import DashboardLayout from './layouts/DashboardLayout';
-
-// Pages
-import Login from './pages/Login';
-import Register from './pages/Register';
-import ForgotPassword from './pages/ForgotPassword';
-import ResetPassword from './pages/ResetPassword';
-import OnboardingWizard from './pages/onboarding/OnboardingWizard';
-import InviteJoin from './pages/InviteJoin';
-import JoinCompany from './pages/JoinCompany';
-import Welcome from './pages/Welcome';
-import Dashboard from './pages/Dashboard';
-import Transactions from './pages/Transactions';
-import Budgets from './pages/Budgets';
-import Analytics from './pages/Analytics';
-import Goals from './pages/Goals';
-import Profile from './pages/Profile';
-import Settings from './pages/Settings';
-import CompanySettings from './pages/CompanySettings';
 import { CompanyProvider } from './context/CompanyContext';
 import CompanyGate from './components/auth/CompanyGate';
-import Departments from './pages/Departments';
-import TeamManagement from './pages/TeamManagement';
-import Employees from './pages/Employees';
-import EmployeeDetails from './pages/EmployeeDetails';
-import EmployeePortal from './pages/portal/EmployeePortal';
-import Vendors from './pages/Vendors';
-import Payroll from './pages/Payroll';
-import LeaveRequests from './pages/LeaveRequests';
-import LeaveApprovals from './pages/LeaveApprovals';
-import Calendar from './pages/Calendar';
-import NotificationCenter from './pages/NotificationCenter';
-import ActivityFeed from './pages/ActivityFeed';
-import ReportsHub from './pages/reports/ReportsHub';
-import ReportViewer from './pages/reports/ReportViewer';
 import PlatformProtectedRoute from './components/auth/PlatformProtectedRoute';
-import PlatformDashboard from './pages/platform/PlatformDashboard';
-import Organizations from './pages/platform/Organizations';
-import OrganizationDetail from './pages/platform/OrganizationDetail';
-import PlatformAnalytics from './pages/platform/PlatformAnalytics';
-import PlatformSettings from './pages/platform/PlatformSettings';
+
+// Pages: each one is its own download (React.lazy), so the first visit
+// doesn't fetch the code for all 30+ pages. Login stays in the main bundle.
+// Once the app is up, the rest are fetched in the background
+// (preloadPages), so clicking to another page doesn't wait for its code.
+const pageLoaders = [];
+function page(loader) {
+  pageLoaders.push(loader);
+  return lazy(loader);
+}
+function preloadPages() {
+  pageLoaders.forEach((load) => load().catch(() => {}));
+}
+import Login from './pages/Login';
+const Register = page(() => import('./pages/Register'));
+const ForgotPassword = page(() => import('./pages/ForgotPassword'));
+const ResetPassword = page(() => import('./pages/ResetPassword'));
+const OnboardingWizard = page(() => import('./pages/onboarding/OnboardingWizard'));
+const InviteJoin = page(() => import('./pages/InviteJoin'));
+const JoinCompany = page(() => import('./pages/JoinCompany'));
+const Welcome = page(() => import('./pages/Welcome'));
+const Dashboard = page(() => import('./pages/Dashboard'));
+const Transactions = page(() => import('./pages/Transactions'));
+const Budgets = page(() => import('./pages/Budgets'));
+const Analytics = page(() => import('./pages/Analytics'));
+const Goals = page(() => import('./pages/Goals'));
+const Profile = page(() => import('./pages/Profile'));
+const Settings = page(() => import('./pages/Settings'));
+const CompanySettings = page(() => import('./pages/CompanySettings'));
+const Departments = page(() => import('./pages/Departments'));
+const TeamManagement = page(() => import('./pages/TeamManagement'));
+const Employees = page(() => import('./pages/Employees'));
+const EmployeeDetails = page(() => import('./pages/EmployeeDetails'));
+const EmployeePortal = page(() => import('./pages/portal/EmployeePortal'));
+const Vendors = page(() => import('./pages/Vendors'));
+const Payroll = page(() => import('./pages/Payroll'));
+const LeaveRequests = page(() => import('./pages/LeaveRequests'));
+const LeaveApprovals = page(() => import('./pages/LeaveApprovals'));
+const Calendar = page(() => import('./pages/Calendar'));
+const NotificationCenter = page(() => import('./pages/NotificationCenter'));
+const ActivityFeed = page(() => import('./pages/ActivityFeed'));
+const ReportsHub = page(() => import('./pages/reports/ReportsHub'));
+const ReportViewer = page(() => import('./pages/reports/ReportViewer'));
+const PlatformDashboard = page(() => import('./pages/platform/PlatformDashboard'));
+const Organizations = page(() => import('./pages/platform/Organizations'));
+const OrganizationDetail = page(() => import('./pages/platform/OrganizationDetail'));
+const PlatformAnalytics = page(() => import('./pages/platform/PlatformAnalytics'));
+const PlatformSettings = page(() => import('./pages/platform/PlatformSettings'));
 
 // Protected Route Wrapper
 const ProtectedRoute = ({ children }) => {
@@ -67,6 +78,13 @@ const ProtectedRoute = ({ children }) => {
   );
 };
 
+// Shown inside the layout while a page's code downloads.
+const PageLoading = () => (
+  <div className="flex items-center justify-center py-24" role="status" aria-label="Loading page">
+    <div className="h-7 w-7 rounded-full border-2 border-[#10b981]/30 border-t-[#10b981] animate-spin" />
+  </div>
+);
+
 // Animated Page Transition Wrapper
 const PageTransition = ({ children }) => {
   return (
@@ -76,7 +94,7 @@ const PageTransition = ({ children }) => {
       exit={{ opacity: 0, y: -15 }}
       transition={{ duration: 0.35, ease: 'easeInOut' }}
     >
-      {children}
+      <Suspense fallback={<PageLoading />}>{children}</Suspense>
     </motion.div>
   );
 };
@@ -278,6 +296,11 @@ const AnimatedRoutes = () => {
 };
 
 function App() {
+  useEffect(() => {
+    const timer = setTimeout(preloadPages, 2000);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
     <ErrorBoundary>
       <AppProvider>

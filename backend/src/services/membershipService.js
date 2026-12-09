@@ -30,18 +30,19 @@ const FINANCE_OPS_ROLE_KEY = "finance_ops";
  * (Unchanged from Phase 1 — used by resolveWorkspace middleware.)
  */
 async function resolveForRequest(userId, requestedWorkspaceId) {
+  // Membership and workspace are independent lookups: run them together
+  // (this sits on almost every request, so one round trip less matters).
   if (requestedWorkspaceId) {
-    const membership = await membershipRepository.findActiveMembership(
-      userId,
-      requestedWorkspaceId
-    );
+    const [membership, workspace] = await Promise.all([
+      membershipRepository.findActiveMembership(userId, requestedWorkspaceId),
+      workspaceRepository.findById(requestedWorkspaceId),
+    ]);
     if (!membership) {
       throw new ApiError(
         403,
         "You do not have access to the requested workspace."
       );
     }
-    const workspace = await workspaceRepository.findById(requestedWorkspaceId);
     return { workspace, membership };
   }
 
@@ -52,11 +53,10 @@ async function resolveForRequest(userId, requestedWorkspaceId) {
     return { workspace: null, membership: null };
   }
 
-  const membership = await membershipRepository.findActiveMembership(
-    userId,
-    fallbackWorkspaceId
-  );
-  const workspace = await workspaceRepository.findById(fallbackWorkspaceId);
+  const [membership, workspace] = await Promise.all([
+    membershipRepository.findActiveMembership(userId, fallbackWorkspaceId),
+    workspaceRepository.findById(fallbackWorkspaceId),
+  ]);
   return { workspace, membership };
 }
 

@@ -1,12 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import {
-  Code,
-  ShoppingBag,
-  Utensils,
-  Car,
-  Film,
-  CreditCard,
   Plus,
   Edit2,
   AlertTriangle,
@@ -19,6 +13,7 @@ import Modal from '../components/ui/Modal';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import EmptyState from '../components/ui/EmptyState';
+import { categoryIcon } from '../lib/categoryIcons';
 import { Select, SelectItem } from '../components/ui/Select';
 import toast from 'react-hot-toast';
 import {
@@ -40,15 +35,6 @@ function getDaysRemainingInPeriod(budget) {
   const days = Math.max(0, Math.ceil(msRemaining / (1000 * 60 * 60 * 24)));
   return days;
 }
-
-const iconMap = {
-  Code: Code,
-  ShoppingBag: ShoppingBag,
-  Utensils: Utensils,
-  Car: Car,
-  Film: Film,
-  CreditCard: CreditCard
-};
 
 export const Budgets = () => {
   const { settings } = useApp();
@@ -194,7 +180,7 @@ export const Budgets = () => {
         /* Budgets Grid */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {budgets.map((b) => {
-            const IconComponent = iconMap[b.icon] || CreditCard;
+            const IconComponent = categoryIcon(b.icon);
             const ratio = (b.spent / b.limit) * 100;
             const remaining = Math.max(0, b.limit - b.spent);
             const isOver = b.spent > b.limit;

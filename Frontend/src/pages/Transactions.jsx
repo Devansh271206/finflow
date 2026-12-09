@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useApp } from '../context/AppContext';
-import * as LucideIcons from 'lucide-react';
+import { categoryIcon } from '../lib/categoryIcons';
 import {
   Search,
   Plus,
@@ -39,11 +39,10 @@ const CATEGORY_COLORS = {
   teal: '#14b8a6', orange: '#f97316', cyan: '#06b6d4',
 };
 
-// Resolves a category's saved `icon` field (a lucide-react icon name,
-// e.g. "CreditCard") to the actual component, falling back to a generic
-// icon if the stored name doesn't match a known lucide icon.
+// Resolves a category's saved `icon` field (an icon name, e.g.
+// "CreditCard") to the component; unknown names get a generic icon.
 const CategoryIcon = ({ name, size = 12, className = '' }) => {
-  const Icon = LucideIcons[name] || LucideIcons.CreditCard;
+  const Icon = categoryIcon(name);
   return <Icon size={size} className={className} />;
 };
 
