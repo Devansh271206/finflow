@@ -203,7 +203,7 @@ const TeamManagement = () => {
       return;
     }
 
-    toast.success(inviteMode ? 'Invitation sent to their email.' : 'Member added to workspace.');
+    toast.success(inviteMode ? 'Invitation sent to their email.' : 'Member added to the company.');
     setAddModalOpen(false);
     refreshMembers();
   };
@@ -223,7 +223,7 @@ const TeamManagement = () => {
       return;
     }
 
-    toast.success('Member removed from workspace.');
+    toast.success('Member removed from the company.');
     refreshMembers();
   };
 
@@ -234,8 +234,8 @@ const TeamManagement = () => {
           <h1 className="text-2xl font-extrabold text-white tracking-tight">Team Management</h1>
           <p className="text-sm text-slate-400 mt-1">
             {canManage
-              ? 'View and manage everyone in this workspace.'
-              : 'Everyone in this workspace.'}
+              ? 'View and manage everyone in your company.'
+              : 'Everyone in your company.'}
           </p>
         </div>
         {canManage && (
@@ -366,7 +366,7 @@ const TeamManagement = () => {
                       onClick={() => handleRemove(member)}
                       disabled={removingId === member.id}
                       className="text-slate-400 hover:text-rose-400 p-2 rounded-lg hover:bg-rose-500/10 transition-colors disabled:opacity-50"
-                      title="Remove from workspace"
+                      title="Remove from company"
                     >
                       <UserMinus size={16} />
                     </button>
@@ -448,7 +448,7 @@ const TeamManagement = () => {
           <p className="text-xs text-slate-500 -mt-1">
             {inviteMode
               ? 'Sends an invitation link to this email. The recipient creates or signs in to their account and joins on acceptance.'
-              : 'Adds an existing, already-registered user to this workspace by email. This does not send an invitation or create a new account.'}
+              : 'Adds an existing, already-registered user to your company by email. This does not send an invitation or create a new account.'}
           </p>
 
           <div className="flex flex-col gap-1.5">
@@ -499,7 +499,7 @@ const TeamManagement = () => {
           {inviteMode && <DetailsBySelect value={addDetailsBy} onChange={setAddDetailsBy} />}
 
           <Button type="submit" className="w-full justify-center" loading={addingMember} disabled={addingMember}>
-            {inviteMode ? 'Send Invitation' : 'Add to Workspace'}
+            {inviteMode ? 'Send Invitation' : 'Add to company'}
           </Button>
         </form>
       </Modal>

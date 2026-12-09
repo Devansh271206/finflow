@@ -160,7 +160,7 @@ export default function FinanceDashboard({ data, loading }) {
           <EmptyState
             icon={Receipt}
             title="No transactions yet"
-            description="Transactions across the workspace will show up here."
+            description="Transactions across the company will show up here."
             className="border-none bg-transparent p-4"
           />
         ) : (

@@ -78,7 +78,7 @@ export default function EmployeeDashboard({ data, loading }) {
         <EmptyState
           icon={User}
           title="No employee profile linked yet"
-          description="Your account isn't linked to an employee record in this workspace yet. Ask an admin to link it to see your leave balance, payslips, and expense requests here."
+          description="Your account isn't linked to an employee record in this company yet. Ask an admin to link it to see your leave balance, payslips, and expense requests here."
         />
       ) : (
         <>

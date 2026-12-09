@@ -51,7 +51,7 @@ export function ReportsHub() {
       <div>
         <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">Reports</h1>
         <p className="text-sm text-slate-400 mt-1">
-          Generate, filter and export reports across your workspace.
+          Generate, filter and export reports across your company.
         </p>
       </div>
 
@@ -65,7 +65,7 @@ export function ReportsHub() {
         <EmptyState
           icon={LayoutGrid}
           title="No reports available"
-          description="You don't have permission to view any reports yet. Contact your workspace admin if you believe this is a mistake."
+          description="You don't have permission to view any reports yet. Contact your company admin if you believe this is a mistake."
         />
       )}
 

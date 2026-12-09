@@ -403,3 +403,12 @@ test("join: details rules and who fills them in", async () => {
     settings.findCompanyForWorkspace = original;
   }
 });
+
+test("creating another workspace is refused: one workspace per company", async () => {
+  const { createWorkspace } = require(src("controllers/workspaceController"));
+  const err = await new Promise((resolve) => {
+    createWorkspace({ user: { id: "u1" }, body: { name: "Sandbox" } }, {}, resolve);
+  });
+  assert.equal(err.statusCode, 409);
+  assert.match(err.message, /single workspace/);
+});

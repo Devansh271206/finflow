@@ -57,7 +57,7 @@ export default function WorkspaceInitStep({ status, summary, errorMessage }) {
         <XCircle size={40} className="text-red-400" />
         <h3 className="text-base font-bold text-white">Setup couldn't finish</h3>
         <p className="text-sm text-slate-400 max-w-sm">
-          {errorMessage || 'Something went wrong while setting up your workspace. Please try again.'}
+          {errorMessage || 'Something went wrong while setting up your company. Please try again.'}
         </p>
       </div>
     );
@@ -72,7 +72,7 @@ export default function WorkspaceInitStep({ status, summary, errorMessage }) {
         <div className="flex flex-col items-center text-center gap-2 pb-2">
           <CheckCircle2 size={36} className="text-[#10b981]" />
           <h3 className="text-base font-bold text-white">
-            {summary?.workspace ? `${summary.company?.name || 'Your workspace'} is ready` : 'Setup complete'}
+            {summary?.workspace ? `${summary.company?.name || 'Your company'} is ready` : 'Setup complete'}
           </h3>
           <p className="text-sm text-slate-400">Here's what we set up for you.</p>
         </div>
@@ -81,7 +81,7 @@ export default function WorkspaceInitStep({ status, summary, errorMessage }) {
       <div className="space-y-2">
         <ChecklistItem
           icon={Building2}
-          label="Organization & Workspace"
+          label="Company"
           state={step(Boolean(summary?.workspace))}
           detail={summary?.company?.name}
         />

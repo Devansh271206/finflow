@@ -119,7 +119,7 @@ export default function Dashboard() {
       ) : !role ? (
         <EmptyState
           title="No dashboard view available"
-          description="Your workspace role is not mapped to a dashboard view yet."
+          description="Your role is not mapped to a dashboard view yet."
         />
       ) : (
         <RoleDashboard data={widgetData} loading={loading} />
