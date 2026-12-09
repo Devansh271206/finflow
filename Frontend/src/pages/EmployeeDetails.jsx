@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { User, Briefcase, Calendar, Hash, Building2, ChevronLeft, DollarSign, FileText, Clock, UploadCloud, Trash2, Download, Wallet, Phone, MapPin, AlertCircle, StickyNote } from 'lucide-react';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
@@ -16,7 +16,8 @@ import { listEmployeeDocuments, uploadEmployeeDocument, deleteEmployeeDocument }
 import { listEmployeeTimeline } from '../services/employeeTimelineService';
 import { listPayrollForEmployee, createPayrollRecord, uploadPayslip, getPayslipUrl } from '../services/payrollService';
 
-const DOCUMENT_TYPES = ['offer_letter', 'id_proof', 'contract', 'certification', 'other'];
+const DOCUMENT_TYPES = ['offer_letter', 'appointment_letter', 'salary_certificate', 'employment_letter',
+  'salary_revision_letter', 'experience_letter', 'relieving_letter', 'id_proof', 'contract', 'certification', 'other'];
 
 const STATUS_VARIANT = {
   active: 'success',
@@ -250,6 +251,14 @@ const EmployeeDetails = () => {
             {isSelf ? 'Your personal information' : `Details for ${employee.full_name}`}
           </p>
         </div>
+        {canManage && !isSelf && (
+          <Link
+            to={`/people?tab=letters&letter=appointment&employee=${employee.id}`}
+            className="ml-auto inline-flex items-center gap-2 text-sm font-semibold text-[#10b981] border border-[#10b981]/30 hover:bg-[#10b981]/10 rounded-xl px-4 py-2 transition-colors"
+          >
+            <FileText size={16} /> Create letter
+          </Link>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -432,7 +441,7 @@ const EmployeeDetails = () => {
               <div className="flex items-center gap-3 mb-4">
                 <Select value={uploadType} onChange={(e) => setUploadType(e.target.value)} className="max-w-[200px]">
                   {DOCUMENT_TYPES.map((t) => (
-                    <SelectItem key={t} value={t}>{t.replace('_', ' ')}</SelectItem>
+                    <SelectItem key={t} value={t}>{t.replace(/_/g, ' ')}</SelectItem>
                   ))}
                 </Select>
                 <label className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-white cursor-pointer border border-dashed border-white/15 rounded-lg px-3 py-2 transition-colors">
@@ -450,7 +459,7 @@ const EmployeeDetails = () => {
                 {documents.map((doc) => (
                   <div key={doc.id} className="p-3 rounded-lg border border-white/5 bg-white/[0.02] flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-semibold text-white">{doc.documentType.replace('_', ' ')}</p>
+                      <p className="text-sm font-semibold text-white">{doc.documentType.replace(/_/g, ' ')}</p>
                       <p className="text-xs text-slate-500">{new Date(doc.createdAt).toLocaleDateString()}</p>
                     </div>
                     <div className="flex items-center gap-2">

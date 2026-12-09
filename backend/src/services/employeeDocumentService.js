@@ -15,8 +15,16 @@ const { uploadPrivateFile, getSignedDocumentUrl } = require("../utils/upload");
 const ApiError = require("../utils/ApiError");
 const env = require("../config/env");
 
+// The HR letters (offer, appointment, ...) are also what the Letters
+// page saves its generated PDFs as.
 const VALID_DOCUMENT_TYPES = [
   "offer_letter",
+  "appointment_letter",
+  "salary_certificate",
+  "employment_letter",
+  "salary_revision_letter",
+  "experience_letter",
+  "relieving_letter",
   "id_proof",
   "contract",
   "certification",
