@@ -34,13 +34,33 @@ const BLANK_CONTACT_FIELDS = {
   notes: '',
 };
 
+// Next code in the company's own pattern: NL-002, NL-003 -> NL-004.
+// Uses the most common prefix among existing codes; EMP-001 if none.
+function suggestEmployeeCode(employees) {
+  const counts = {};
+  let best = null;
+  for (const e of employees || []) {
+    const m = /^(.*?)(\d+)$/.exec(String(e.employee_code || ''));
+    if (!m) continue;
+    const [, prefix, digits] = m;
+    const entry = (counts[prefix] ||= { count: 0, max: 0, width: digits.length });
+    entry.count += 1;
+    entry.max = Math.max(entry.max, Number(digits));
+    entry.width = Math.max(entry.width, digits.length);
+    if (!best || entry.count > counts[best].count) best = prefix;
+  }
+  if (best === null) return 'EMP-001';
+  const { max, width } = counts[best];
+  return `${best}${String(max + 1).padStart(width, '0')}`;
+}
+
 const Employees = () => {
   const { can } = usePermissionContext() || {};
   const canRead = can ? can('employees.read') : false;
   const canManage = can ? can('employees.manage') : false;
 
   const { activeDepartments } = useDepartmentContext() || {};
-  const { activeEmployees } = useEmployeeContext() || {};
+  const { activeEmployees, refreshActiveEmployees } = useEmployeeContext() || {};
 
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -58,6 +78,7 @@ const Employees = () => {
   const [formData, setFormData] = useState({
     employeeCode: '',
     fullName: '',
+    email: '',
     designation: '',
     departmentId: '',
     reportingManagerId: '',
@@ -96,8 +117,9 @@ const Employees = () => {
   const openAddModal = () => {
     setEditTarget(null);
     setFormData({
-      employeeCode: '',
+      employeeCode: suggestEmployeeCode(activeEmployees),
       fullName: '',
+      email: '',
       designation: '',
       departmentId: '',
       reportingManagerId: '',
@@ -114,6 +136,7 @@ const Employees = () => {
     setFormData({
       employeeCode: employee.employee_code || '',
       fullName: employee.full_name || '',
+      email: employee.email || '',
       designation: employee.designation || '',
       departmentId: employee.department_id || '',
       reportingManagerId: employee.reporting_manager_id || '',
@@ -138,7 +161,7 @@ const Employees = () => {
     // Empty strings sent for optional contact fields become null, not ""
     // — mirrors how reportingManagerId is already handled above, and
     // matches the backend's `field || null` normalization.
-    ['phone', 'address', 'emergencyContactName', 'emergencyContactPhone', 'notes'].forEach((key) => {
+    ['email', 'phone', 'address', 'emergencyContactName', 'emergencyContactPhone', 'notes'].forEach((key) => {
       if (!payload[key]) payload[key] = null;
     });
 
@@ -161,6 +184,7 @@ const Employees = () => {
     toast.success(editTarget ? 'Employee updated.' : 'Employee added.');
     setIsModalOpen(false);
     refreshEmployees();
+    refreshActiveEmployees?.();
   };
 
   const handleTerminate = async (employee) => {
@@ -178,6 +202,7 @@ const Employees = () => {
 
     toast.success('Employee terminated successfully.');
     refreshEmployees();
+    refreshActiveEmployees?.();
   };
 
   if (!canRead) {
@@ -336,6 +361,19 @@ const Employees = () => {
                 value={formData.fullName}
                 onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
               />
+            </div>
+            <div className="flex flex-col gap-1.5 col-span-2">
+              <label htmlFor="employee-email" className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Work email</label>
+              <Input
+                id="employee-email"
+                type="email"
+                placeholder="john@company.com"
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              />
+              <p className="text-xs text-slate-500">
+                Links this record to their login: now if they already have one, or when they join with this email.
+              </p>
             </div>
             <div className="flex flex-col gap-1.5 col-span-2 sm:col-span-1">
               <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Designation</label>

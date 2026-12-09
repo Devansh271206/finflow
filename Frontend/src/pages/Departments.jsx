@@ -11,6 +11,7 @@ import EmptyState from '../components/ui/EmptyState';
 import { Select, SelectItem } from '../components/ui/Select';
 import { usePermissionContext } from '../context/PermissionContext';
 import { useEmployeeContext } from '../context/EmployeeContext';
+import { useDepartmentContext } from '../context/DepartmentContext';
 import {
   listDepartments,
   getDepartment,
@@ -26,7 +27,9 @@ const Departments = () => {
   const { can } = usePermissionContext() || {};
   const canManage = can ? can('departments.manage') : false;
 
-  const { activeEmployees } = useEmployeeContext() || {};
+  const { activeEmployees, refreshActiveEmployees } = useEmployeeContext() || {};
+  // The department lists other pages use (employee form, filters, roles).
+  const { refreshDepartments: refreshSharedDepartments } = useDepartmentContext() || {};
 
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -117,6 +120,7 @@ const Departments = () => {
     toast.success(editTarget ? 'Department updated!' : 'Department created!');
     setIsFormOpen(false);
     refreshDepartments();
+    refreshSharedDepartments?.();
   };
 
   const handleToggleActive = async (dept) => {
@@ -139,6 +143,7 @@ const Departments = () => {
 
     toast.success(nextActive ? 'Department reactivated.' : 'Department deactivated.');
     refreshDepartments();
+    refreshSharedDepartments?.();
   };
 
   const openDetails = async (dept) => {
@@ -174,6 +179,7 @@ const Departments = () => {
     toast.success(headEmployeeId ? 'Department head assigned.' : 'Department head cleared.');
     refreshDetails(detailsDept.id);
     refreshDepartments();
+    refreshSharedDepartments?.();
   };
 
   const eligibleHeads = (activeEmployees || []).filter(
@@ -205,6 +211,7 @@ const Departments = () => {
     }
 
     toast.success('Employee assigned to department.');
+    refreshActiveEmployees?.();
     setAddEmployeeId('');
     refreshDetails(detailsDept.id);
   };
@@ -221,6 +228,7 @@ const Departments = () => {
     }
 
     toast.success('Employee removed from department.');
+    refreshActiveEmployees?.();
     refreshDetails(detailsDept.id);
   };
 
